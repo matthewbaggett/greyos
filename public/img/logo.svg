@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Grey.ooo Win-TC logo</title>
+  <defs>
+    <!-- Jagged break in the window. -->
+    <clipPath id="hole"><path id="holeShape" d="M70 120 88 92 104 100 118 78 134 98 154 84 166 104 188 98 182 128 196 150 176 166 184 190 156 184 142 204 124 184 100 196 98 172 70 166 84 146Z"/></clipPath>
+    <mask id="cut">
+      <rect width="256" height="256" fill="#fff"/>
+      <use href="#holeShape" fill="#000"/>
+    </mask>
+    <clipPath id="frame"><rect x="28" y="30" width="200" height="196" rx="14"/></clipPath>
+  </defs>
+  <!-- Backdrop inside the break. -->
+  <use href="#holeShape" fill="#bcd9f5"/>
+  <!-- Penguin, seen only through the break. -->
+  <g clip-path="url(#hole)">
+    <path d="M133 96c-26 0-42 22-42 50 0 30 8 58 20 68h44c12-10 20-38 20-68 0-28-16-50-42-50Z" fill="#232b3a"/>
+    <path d="M133 140c-18 0-28 18-28 42 0 18 8 32 28 32s28-14 28-32c0-24-10-42-28-42Z" fill="#f4f1e8"/>
+    <ellipse cx="114" cy="122" rx="12" ry="13" fill="#fff"/>
+    <ellipse cx="152" cy="122" rx="12" ry="13" fill="#fff"/>
+    <circle cx="116" cy="124" r="5.5" fill="#101420"/>
+    <circle cx="150" cy="124" r="5.5" fill="#101420"/>
+    <path d="M120 136q13-7 26 0q-3 13-13 14q-10-1-13-14Z" fill="#f59e1b"/>
+    <path d="M92 160q-12 20-6 36q10-2 16-20Z M174 160q12 20 6 36q-10-2-16-20Z" fill="#232b3a"/>
+    <ellipse cx="116" cy="208" rx="15" ry="7" fill="#f59e1b"/>
+    <ellipse cx="152" cy="208" rx="15" ry="7" fill="#f59e1b"/>
+  </g>
+  <!-- Window with the break cut out. -->
+  <g mask="url(#cut)">
+    <rect x="28" y="30" width="200" height="196" rx="14" fill="#2c3e68"/>
+    <g clip-path="url(#frame)">
+      <rect x="28" y="30" width="200" height="34" fill="#3b78d8"/>
+      <rect x="28" y="30" width="200" height="14" fill="#5b9aea"/>
+      <rect x="34" y="70" width="90" height="72" rx="4" fill="#7ec8f2"/>
+      <rect x="132" y="70" width="90" height="72" rx="4" fill="#7cc47f"/>
+      <rect x="34" y="150" width="90" height="70" rx="4" fill="#9b7bd4"/>
+      <rect x="132" y="150" width="90" height="70" rx="4" fill="#ffd25a"/>
+    </g>
+    <circle cx="206" cy="47" r="7" fill="#e5624f"/>
+    <path d="M203 44l6 6M209 44l-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="186" cy="47" r="7" fill="#e8eef9"/>
+    <rect x="182" y="46" width="8" height="2.4" fill="#2c3e68"/>
+  </g>
+  <!-- Cracks running out of the break. -->
+  <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".9">
+    <path d="M70 120 48 112 36 120"/>
+    <path d="M118 78 112 56"/>
+    <path d="M154 84 164 68 160 56"/>
+    <path d="M188 98 212 88 224 96"/>
+    <path d="M196 150 220 156 222 172"/>
+    <path d="M184 190 204 206 200 222"/>
+    <path d="M124 184 130 208"/>
+    <path d="M98 172 76 190 58 188"/>
+    <path d="M70 166 44 164"/>
+  </g>
+  <!-- Rim of the break. -->
+  <use href="#holeShape" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+</svg>
