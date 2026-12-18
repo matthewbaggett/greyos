@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+const coi = process.env.NO_COI ? {} : { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 export default {
   base: "./",
   optimizeDeps: { exclude: ["unkernel"] },
@@ -10,6 +11,6 @@ export default {
       install: resolve(import.meta.dirname, "install.html"),
     } },
   },
-  server: { headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" } },
-  preview: { headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" } },
+  server: { headers: coi },
+  preview: { headers: coi },
 };

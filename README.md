@@ -14,4 +14,6 @@ The browser must support JSPI: Chrome or Edge 137 or later, Firefox 153 or later
 Host notes: serve `distros/alpine.bin` with HTTP range support and without compression.
 Add the COOP and COEP headers (see `vite.config.js`) to let the demo use more than one CPU.
 
+GitHub Pages: `.github/workflows/pages.yml` builds and deploys it (set Pages source to "GitHub Actions"). Pages cannot send COOP and COEP, so the demo runs on one CPU there; it was tested without those headers.
+
 Updates: CI builds on each push and every Monday. `npm run update` takes the newest unkernel.
