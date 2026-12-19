@@ -13,23 +13,33 @@ The browser must support JSPI: Chrome or Edge 137 or later, Firefox 153 or later
 
 ## Live background page
 
-`live-background/index.html` is the microsite for the Win-TC live wallpaper (clouds, cloud
-shadows, birds, weather, themes). It has a live WebGL 2 demo with a control panel. The code is in
-`src/live/`:
+`live-background/index.html` is the microsite for the Win-TC live wallpaper. It has a live WebGL 2
+demo with a control panel. The scene is **not** a copy of its own: the shaders and the numbers come
+from the Win-TC repository (`wallpaper/clouds`). `scripts/sync-win-tc.mjs` copies them into
+`src/live/vendor/` from a commit, and writes the commit in the header of each file:
+
+```bash
+node scripts/sync-win-tc.mjs <win-tc checkout> <commit>     # first sync: d5df6fa (PR 213)
+```
 
 | File | What |
 |---|---|
-| `shaders/scene.frag`, `shaders/quad.vert` | The scene shader of the wallpaper (`wallpaper/clouds/shaders/clouds.frag`): flag sky, clouds, cirrus, cloud shadows on the ground, god rays. Changed: no photo, no snow, stars added |
-| `shaders/birds.frag` | `32-birds.frag` of the wallpaper, in GLSL ES 3.00, with a seed and an age from the page |
-| `noise.js` | The cloud noise tile (the same bytes as the wallpaper) |
-| `ground.js` | The hill and the sky mask, drawn with a 2D canvas. No third-party picture |
-| `presets.js` | Weathers and themes. The storm is the wallpaper preset (wind 22 m/s, time scale 40, churn 0.6) |
-| `app.js` | The loop, the panel, the frame rate and render size control, the lightning limits |
+| `vendor/clouds.frag`, `quad.vert` | The scene shader of the Go demo and the wallpaper. Two patches only (see `SCENE_PATCHES` in the script): the photo sampler is renamed `uGround`, and `uBlue` (a plain blue sky) is added |
+| `vendor/rain.frag` | The second pass: rain, drops, fog and snow. The page does not have the CPU drop simulation (`uUseMap` is 0), so the shader draws its own drops |
+| `vendor/birds.layer.frag` | `layers/32-birds.frag` of the wallpaper (GLSL ES 1.00), wrapped like `wallpaper/layers.go` does |
+| `vendor/noise.js`, `vendor/params.json` | The noise tile, the default of each parameter, the 12 weather keys of the tour, and the flag palettes. `params.json` is made from `params.go`, `tour.go` and `schedule.go` |
+| `model.js` | What the Go demo does with those numbers: weather fade, wind, churn, overcast, snow cover, thunder |
+| `app.js` | The host: the pass order of the Go demo (scene, birds, rain), the panel, frame rate and render size control |
+| `ground.js` | **The hill.** The desktop uses a photo and a sky mask that this site does not have. This file draws a hill with a 2D canvas (the "ground provider"). Anything that returns a ground canvas and a mask canvas can replace it |
+
+Site limits that the desktop does not have: lightning is one soft pulse with a peak of 0.3
+(`model.js`, `FLASH_PEAK` in `app.js`), and the page has no fly-by craft. The sky is blue by default.
+The checkbox "Show the GreyOS flag in the sky" gives the sky of the desktop. The weather buttons are
+the buttons of the Go demo. `?debug` gives `window.greyLive`; `greyLive.tourAt(t)` draws the frame of
+the Go tour at time t (used to compare with `clouds-gl -tour -shots`).
 
 No sound, no external file, no framework. The page stops in a hidden tab, starts paused when the
 device asks for less motion, and lowers the render size and the frame rate when it is slow.
-Lightning: one soft pulse (peak 0.3), at least 3.5 s apart. Add `?debug` to the URL for a small
-`window.greyLive` object (used for screenshots and tests).
 
 The poster `public/img/live-background-poster.jpg` is a frame of the demo itself. It shows when
 WebGL 2 is missing.

@@ -1,7 +1,10 @@
-// The cloud noise tile. The same bytes as noise.js of the Win-TC live wallpaper.
-// 256 x 256, two channels (R, G). Each is value-noise fbm with five octaves
-// (4, 8, 16, 32, 64 cells), so the tile repeats with no seam.
-export const TEX_N = 256;
+// Generated from win-tc d5df6fa325 (wallpaper/clouds/noise.js) by scripts/sync-win-tc.mjs. Do not edit by hand.
+// The shared cloud noise. The Go demo (go/field.go) bakes the same texture.
+// A 256 x 256 tile. Two channels (R, G). Each is value-noise fbm with five
+// octaves (4, 8, 16, 32, 64 cells), so the tile repeats with no seam.
+// The values are stretched to 0..255.
+
+const TEX_N = 256;
 
 function hash(x, y, s) {
   let h = (Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(s, 0x9e3779b9)) >>> 0;
@@ -44,11 +47,13 @@ function bakeChannel(seed) {
 }
 
 // RGBA8 data: R = channel 1, G = channel 2.
-export function bakeNoiseRGBA() {
+function bakeNoiseRGBA() {
   const r = bakeChannel(1), g = bakeChannel(2);
   const px = new Uint8Array(TEX_N * TEX_N * 4);
   for (let i = 0; i < TEX_N * TEX_N; i++) {
-    px[i * 4] = r[i]; px[i * 4 + 1] = g[i]; px[i * 4 + 3] = 255;
+    px[i * 4] = r[i]; px[i * 4 + 1] = g[i]; px[i * 4 + 2] = 0; px[i * 4 + 3] = 255;
   }
   return px;
 }
+
+export { TEX_N, bakeNoiseRGBA };

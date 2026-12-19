@@ -1,8 +1,8 @@
 #version 300 es
-// GreyOS live background: clouds and cloud shadows over a hill and the GreyOS flag.
-// GLSL ES 3.00. It is the scene shader of the Win-TC live wallpaper (clouds.frag), with three
-// changes for this page: the ground picture is made by this page (no photo), the snow patches
-// are removed, and a field of stars is added for the night theme.
+// Generated from win-tc d5df6fa325 (wallpaper/clouds/shaders/clouds.frag) by scripts/sync-win-tc.mjs. Do not edit by hand.
+// greyOS live wallpaper: clouds over a hill and the greyOS flag.
+// GLSL ES 3.00, so the same file runs in WebGL2 (clouds.html), in the Go demo
+// (GLES 3 through GLFW) and on the Gemini (panfrost, Mali-T880, GLES 3.1).
 precision highp float;
 in vec2 vUv;
 out vec4 o;
@@ -28,12 +28,12 @@ uniform float uLookM;
 uniform vec3 uPal[12];
 // time of day: multiplies the ground and the flag sky (1, 1, 1 is noon)
 uniform vec3 uGroundTint, uSkyTint;
-uniform float uBlue; // 1 = plain blue sky, 0 = the GreyOS flag sky
+uniform float uBlue; // site: 0 = the flag sky, 1 = a plain blue sky
 // thunder: flash strength (0 = none) and where it is, in 0..1 screen units
 uniform float uFlash;
 uniform vec2 uFlashPos;
-// night: 0 none .. 1 full stars
-uniform float uStars;
+// snow on the ground, 0 none .. 1 full cover. It settles and melts on the CPU.
+uniform float uSnowCover;
 
 const vec3 BG = vec3(11.0, 14.0, 19.0) / 255.0;
 
@@ -140,27 +140,12 @@ void main() {
   vec3 pic = texture(uGround, uv).rgb;
   vec3 d = ray(px);
 
-  // Sky: the flag, then layer 2 (cirrus), then layer 1.
+  // Sky: flag (or the picture sky), then layer 2, then layer 1.
   vec3 fl = flagLook(px, uLook);
   if (uLookM < 1.0 && uLookFrom != uLook) fl = mix(flagLook(px, uLookFrom), fl, uLookM);
-  // a blue sky gradient: pale at the horizon, deeper overhead
-  vec3 bl = mix(vec3(0.72, 0.86, 0.97), vec3(0.10, 0.38, 0.84), pow(clamp(d.z * 1.7, 0.0, 1.0), 0.55));
-  fl = mix(fl, bl, uBlue);
+  // site: a plain blue sky, pale at the horizon and deeper overhead
+  fl = mix(fl, mix(vec3(0.72, 0.86, 0.97), vec3(0.10, 0.38, 0.84), pow(clamp(d.z * 1.7, 0.0, 1.0), 0.55)), uBlue);
   vec3 sky = mix(fl, pic, uSkyMode) * uSkyTint;
-  if (uStars > 0.0 && d.z > 0.02) {
-    // Fixed stars on a grid. A star is a soft dot. They fade slowly, never flash.
-    vec2 g = vec2(px.x / uRes.y, px.y / uRes.y) * 70.0;
-    vec2 id = floor(g), f = fract(g);
-    float h1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
-    float h2 = fract(sin(dot(id, vec2(39.346, 11.135))) * 24634.6345);
-    float h3 = fract(sin(dot(id, vec2(26.651, 93.917))) * 17313.1237);
-    if (h1 > 0.93) {
-      float r = length(f - vec2(0.25 + 0.5 * h2, 0.25 + 0.5 * h3));
-      float tw = 0.85 + 0.15 * sin(uT * 0.5 + h1 * 40.0);
-      float star = smoothstep(0.32, 0.0, r) * (0.35 + 0.65 * h2) * tw;
-      sky += vec3(0.85, 0.9, 1.0) * star * uStars * smoothstep(0.02, 0.2, d.z);
-    }
-  }
   if (uL2On > 0.5) {
     float s = max(d.z, 0.035);
     float a2 = uL2Op * cirrus(d.xy / s * uL2Alt) * mix(1.0, exp(-uL2Alt / s / 60.0), uHaze) * smoothstep(0.0, 0.06, d.z);
@@ -211,9 +196,25 @@ void main() {
   vec2 G = d.xy / -dz * uEye;
   vec2 C = G + uSun.xy / uSun.z * (uAlt + uEye);
   float gd = dens(C / uScale - uWind, 1.0, 1.0);
-  float lit = 1.0 - 0.6 * uShadow * (1.0 - exp(-uDens * gd * 1.5));
+  float lit = 1.0 - uShadow * (1.0 - exp(-uDens * gd * 1.5));
   if (uL2On > 0.5) lit *= 1.0 - uShadow * 0.3 * uL2Op * cirrus(G + uSun.xy / uSun.z * (uL2Alt + uEye));
   lit *= 1.0 - 0.5 * uDarken;
+  if (uSnowCover > 0.0) {
+    // Patches: bright (sunlit) parts of the photo melt first, then the noise
+    // breaks the edge into patches. Grass shows through thin snow.
+    // Rotated layers at odd scales, with a warp, so the pattern never lines up.
+    float lum = dot(pic, vec3(0.3, 0.59, 0.11));
+    vec2 w = vec2(texture(uNoise, G * 3.7 + 0.21).g, texture(uNoise, G * 3.7 + 0.63).r) - 0.5;
+    vec2 q1 = mat2(0.80, -0.60, 0.60, 0.80) * (G * 11.3) + w * 1.7;
+    vec2 q2 = mat2(0.28, 0.96, -0.96, 0.28) * (G * 37.9) + w * 3.1;
+    float nm = texture(uNoise, q1).r * 0.5 + texture(uNoise, q2).g * 0.25 + lum * 0.8;
+    float k = uSnowCover * 1.7 - 0.2;
+    float sm = 1.0 - smoothstep(k - 0.1, k + 0.1, nm);
+    // keep the shape of the hill: light it with the blurred photo
+    float shapeL = smoothstep(0.08, 0.45, ll);
+    vec3 snow = vec3(0.9, 0.93, 0.98) * mix(0.72, 1.08, shapeL) * (0.92 + 0.08 * texture(uNoise, q2 * 4.3).r);
+    g = mix(g, snow, sm);
+  }
   g *= lit * uGroundTint;
   g += g * uFlash * 0.7; // the hill lights up in the flash
 

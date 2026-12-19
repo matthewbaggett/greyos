@@ -1,12 +1,16 @@
 // GreyOS live background: the WebGL2 demo and its control panel.
-// The scene shader and the birds shader come from the Win-TC live wallpaper.
-// No sound. No external files. The ground is drawn by ground.js.
-import quadSrc from "./shaders/quad.vert?raw";
-import sceneSrc from "./shaders/scene.frag?raw";
-import birdsSrc from "./shaders/birds.frag?raw";
-import { bakeNoiseRGBA, TEX_N } from "./noise.js";
+// The scene is the one of the Win-TC live wallpaper: the shaders and the numbers are copied by
+// scripts/sync-win-tc.mjs into vendor/. model.js does what the Go demo does with them, and this file
+// is the host: it draws the passes in the order of the Go demo (scene, birds, rain) and runs the panel.
+// The hill is drawn by ground.js (the desktop uses a photo that this site does not have).
+// No sound. No external files.
+import quadSrc from "./vendor/quad.vert?raw";
+import sceneSrc from "./vendor/clouds.frag?raw";
+import rainSrc from "./vendor/rain.frag?raw";
+import birdsLayer from "./vendor/birds.layer.frag?raw";
+import { bakeNoiseRGBA, TEX_N } from "./vendor/noise.js";
 import { makeGround } from "./ground.js";
-import { BASE, WEATHERS, THEMES, BIRD_KINDS } from "./presets.js";
+import { Model, KEYS, PALETTES, ease, SOURCE } from "./model.js";
 
 const $ = id => document.getElementById(id);
 const stage = $("stage"), cv = $("c");
@@ -14,52 +18,31 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const small = matchMedia("(max-width: 800px)").matches || matchMedia("(pointer: coarse)").matches;
 
 // ---- limits for the effects ----
-const FPS_TARGET = 30;          // the frame rate that we aim at
-const FPS_STEPS = [30, 20, 15]; // what we drop to when the GPU is slow
+const FPS_STEPS = [30, 20, 15]; // what we aim at, and what we drop to when the GPU is slow
 const SCALE_MIN = 0.3;
-const BIRD_CROSS = 30;          // seconds that a flock needs to cross the view
-const FLASH_PEAK = 0.3;         // lightning: lowest peak (the wallpaper goes up to 1.5)
-const FLASH_GAP = [3.5, 9.5];   // seconds between two flashes: never more than 0.3 a second
+const FLASH_PEAK = 0.3;         // lightning: the highest brightness (the wallpaper goes up to 1.5). model.js has one soft pulse
+const BIRD_SIZE = 2.0;          // the bird layer has this as an option (uBirdSize)
 
 // ---- state ----
-const choice = { weather: "cloudy", theme: "noon" };
 const ui = { userScale: small ? 0.5 : 0.75, userWind: null, locked: false, lightning: !reduced, autoFlocks: true, flagSky: false, autoQuality: true, paused: reduced, scale: small ? 0.5 : 0.75 };
-let T = null; // target values
-let S = null; // shown values
-const num = v => typeof v === "number";
-
-function target() {
-  const w = WEATHERS[choice.weather].set, th = THEMES[choice.theme].set;
-  const t = { ...BASE, ...w, ...th };
-  if (ui.userWind !== null) t.wind = ui.userWind;
-  t.over = Math.max(w.over || 0, ui.locked ? 1 : 0);
-  t.locked = ui.locked ? 1 : 0;
-  t.thunder = choice.weather === "storm" ? 1 : 0;
-  t.godTotal = (th.god || 0) * (w.godMul === undefined ? 1 : w.godMul);
-  return t;
-}
-function lerpTo(s, t, k) {
-  for (const key in t) {
-    const a = s[key], b = t[key];
-    if (key === "sunAz") { let d = ((b - a + 540) % 360) - 180; s[key] = a + d * k; }
-    else if (num(b)) s[key] = a + (b - a) * k;
-    else if (Array.isArray(b)) for (let i = 0; i < b.length; i++) a[i] += (b[i] - a[i]) * k;
-  }
-}
-const clone = t => { const o = {}; for (const k in t) o[k] = Array.isArray(t[k]) ? t[k].slice() : t[k]; return o; };
+const M = new Model();
+M.jump("noon");
+let flockReq = null; // { t0, kind, size, from }: a flock on request (the bird layer flies one at a time)
+const BIRD_KINDS = { any: -1, swallows: 0, gulls: 1, geese: 2 };
 
 // ---- WebGL ----
-let gl = null, progS = null, progB = null, uS = {}, uB = {}, texN, texG, texM, vao;
-let lost = false, W = 0, H = 0;
+let gl = null, progS = null, progR = null, progL = null, uS = {}, uR = {}, uL = {}, texN, texG, texM, texZ, vao;
+let fbo = null, fboTex = null, fboW = 0, fboH = 0;
+let lost = false, W = 0, H = 0, forced = null;
 
 function compile(type, src) {
   const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
   return s;
 }
-function program(fs) {
+function program(fs, vs = quadSrc) {
   const p = gl.createProgram();
-  gl.attachShader(p, compile(gl.VERTEX_SHADER, quadSrc)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
   gl.bindAttribLocation(p, 0, "a"); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   return p;
@@ -83,11 +66,26 @@ function texture(unit, src, data, repeat, mip) {
   return t;
 }
 
+// A layer of the wallpaper is a GLSL ES 1.00 file with a function layer(uv) (wallpaper/layers.go).
+// This is the same wrapper: the header, the extra uniforms from the comment lines, and a main function.
+// The layer draws its own colour, and the GL blend unit puts it over the picture (ONE, ONE_MINUS_SRC_ALPHA).
+const LAYER_VERT = "attribute vec2 a; varying vec2 vUV; void main() { vUV = vec2(a.x * 0.5 + 0.5, 0.5 - a.y * 0.5); gl_Position = vec4(a, 0.0, 1.0); }";
+function layerProgram(src) {
+  const extra = {};
+  let decl = "";
+  for (const m of src.matchAll(/^\/\/ uniform (float|vec2|vec3) (\w+) = ([^;]+);/gm)) { decl += `uniform ${m[1]} ${m[2]};\n`; extra[m[2]] = m[3]; }
+  const header = "precision highp float;\nvarying vec2 vUV;\nuniform sampler2D uPrev, uBase, uSky;\nuniform vec2 uRes;\nuniform float uTime, uRun;\n";
+  return { prog: program(header + decl + src + "\nvoid main() { gl_FragColor = layer(vUV); }\n", LAYER_VERT), extra };
+}
+
 function initGL() {
   gl = cv.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "default" });
   if (!gl) return false;
   progS = program(sceneSrc); uS = uniforms(progS);
-  progB = program(birdsSrc); uB = uniforms(progB);
+  progR = program(rainSrc); uR = uniforms(progR);
+  const L = layerProgram(birdsLayer); progL = L.prog; uL = uniforms(progL);
+  gl.useProgram(progL);
+  for (const k in L.extra) { const v = L.extra[k].match(/-?[\d.]+/g).map(Number); if (v.length === 1) gl.uniform1f(uL[k], v[0]); }
   vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -96,38 +94,36 @@ function initGL() {
   texN = texture(0, null, bakeNoiseRGBA(), true, true);
   texG = texture(1, ground, null, false, true);
   texM = texture(2, mask, null, false, false);
+  texZ = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texZ); // the drop maps of the glass: none, the shader makes its own
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  fbo = fboTex = null; fboW = fboH = 0;
   gl.useProgram(progS);
   gl.uniform1i(uS.uNoise, 0); gl.uniform1i(uS.uGround, 1); gl.uniform1i(uS.uMask, 2);
+  gl.useProgram(progR);
+  gl.uniform1i(uR.uTex, 4); gl.uniform1i(uR.uDropMap, 3); gl.uniform1i(uR.uWipe, 3);
   return true;
 }
-
-// ---- time ----
-let simT = 0, windOff = [0, 0], wind2 = 0, churnOff = 0, flashLevel = 0, flashPos = [0.5, 0.2];
-const wrap = v => v - Math.floor(v);
-const flocks = [];
-let nextAuto = 6, nextStrike = 4, strikeAt = -10, strikePeak = 0;
-
-function lightning(dt) {
-  if (!(ui.lightning && S.thunder > 0.8)) { flashLevel = 0; return; }
-  if (simT >= nextStrike) {
-    strikeAt = simT; strikePeak = FLASH_PEAK * (0.7 + 0.3 * Math.random());
-    flashPos = [0.1 + 0.8 * Math.random(), 0.12 + 0.25 * Math.random()];
-    nextStrike = simT + FLASH_GAP[0] + Math.random() * (FLASH_GAP[1] - FLASH_GAP[0]);
-  }
-  // One soft pulse for each strike: rises in 0.08 s, falls in about 0.4 s. No quick repeats.
-  const a = simT - strikeAt;
-  flashLevel = a < 0 ? 0 : strikePeak * (a < 0.08 ? a / 0.08 : Math.exp(-(a - 0.08) / 0.18));
-  if (flashLevel < 0.004) flashLevel = 0;
+function ensureFBO() {
+  if (fbo && fboW === W && fboH === H) return;
+  if (fbo) { gl.deleteFramebuffer(fbo); gl.deleteTexture(fboTex); }
+  fboTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, fboTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+  fboW = W; fboH = H;
 }
 
 function sendFlock(kind) {
-  if (flocks.length >= 3) flocks.shift();
-  flocks.push({ seed: Math.floor(Math.random() * 100000) * 7.31 + 1.7, age: 0, kind: BIRD_KINDS[kind] ?? -1 });
+  const k = BIRD_KINDS[kind] ?? -1;
+  flockReq = { t0: M.t, kind: k, size: Math.floor(Math.random() * 3), from: Math.random() < 0.5 ? 1 : -1 };
   touch();
 }
 
 // ---- draw ----
 function size() {
+  if (forced) { if (forced[0] !== W || forced[1] !== H) { W = forced[0]; H = forced[1]; cv.width = W; cv.height = H; } return; }
   const r = stage.getBoundingClientRect();
   const k = Math.min(1, 1920 / Math.max(1, r.width)) * ui.scale; // at most 1920 px wide
   const w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k));
@@ -135,66 +131,85 @@ function size() {
 }
 
 function step(dt) {
-  simT += dt;
-  const k = 1 - Math.exp(-dt / 1.1);
-  T = target();
-  lerpTo(S, T, k);
-  const w = S.over;
-  const gustMul = 1 + S.gust * (Math.sin(simT * 0.37) + 0.6 * Math.sin(simT * 0.91 + 1.3)) / 1.6;
-  const windSpeed = S.wind * (1 + (S.ovWind - 1) * w) * gustMul;
-  const km = windSpeed * S.timeScale * dt / 1000;
-  const wd = S.windDir * Math.PI / 180, dir = [Math.sin(wd), Math.cos(wd)];
-  windOff = [wrap(windOff[0] + dir[0] * km / S.scale), wrap(windOff[1] + dir[1] * km / S.scale)];
-  wind2 = wrap(wind2 + km * S.l2speed / (S.l2scale * S.l2stretch));
-  churnOff = wrap(churnOff + (S.churn + (1 - S.churn) * w) * S.churnRate * S.timeScale / 25 * dt);
-  for (const f of flocks) f.age += dt;
-  while (flocks.length && flocks[0].age > BIRD_CROSS) flocks.shift();
-  if (ui.autoFlocks && simT >= nextAuto) { sendFlock("any"); nextAuto = simT + 40 + Math.random() * 50; }
-  lightning(dt);
+  M.step(dt);
+  if (ui.userWind !== null) M.s.WindSpeed = ui.userWind;
+}
+
+// The scene pass: the same uniforms as drawScene() in the Go demo.
+function drawScene() {
+  const s = M.s, e = M.effective(), u = uS;
+  gl.useProgram(progS);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texN);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texG);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texM);
+  const f = (n, v) => gl.uniform1f(u[n], v);
+  gl.uniform2f(u.uRes, W, H);
+  f("uCov", e.Coverage); f("uSoft", s.Softness); f("uDens", e.Density); f("uDetail", s.Detail);
+  f("uScale", s.Scale); f("uAlt", s.Altitude); f("uHaze", s.Haze);
+  gl.uniform2f(u.uWind, M.windU, M.windV); gl.uniform2f(u.uChurn, M.churn, M.churn * 0.6);
+  f("uFov", s.Fov); f("uHorizon", s.Horizon); f("uHeading", s.Heading); f("uEye", s.Eye);
+  gl.uniform3fv(u.uSun, M.sun());
+  gl.uniform3fv(u.uCloudCol, s.CloudCol); gl.uniform3fv(u.uShadeCol, s.ShadeCol); gl.uniform3fv(u.uSunCol, s.SunCol);
+  f("uBright", s.Brightness); f("uSilver", s.Silver); f("uShadow", s.Shadow);
+  f("uDarken", e.Darken); f("uDelight", s.delight); f("uGod", s.godrays);
+  f("uL2On", s.L2On); f("uL2Alt", s.L2Alt); f("uL2Scale", s.L2Scale); f("uL2Cov", s.L2Cov);
+  f("uL2Op", s.L2Opacity); f("uL2Stretch", s.L2Stretch);
+  gl.uniform2f(u.uL2Wind, M.wind2, 0);
+  const wd = s.WindDir * Math.PI / 180;
+  gl.uniform2f(u.uWindDir, Math.sin(wd), Math.cos(wd));
+  f("uFlagStr", s.FlagStr); f("uFlagDim", e.FlagDim); f("uSkyMode", s.skyMode); f("uT", M.t); f("uEdgeAA", 1);
+  f("uBlue", ui.flagSky ? 0 : 1);
+  gl.uniform3fv(u.uGroundTint, s.groundTint); gl.uniform3fv(u.uSkyTint, s.skyTint);
+  f("uSnowCover", M.snowCover);
+  const [fl, fx, fy] = ui.lightning ? M.thunder() : [0, 0, 0];
+  f("uFlash", Math.min(1, fl) * FLASH_PEAK); gl.uniform2f(u.uFlashPos, fx, fy);
+  gl.uniform1i(u.uLook, M.look); gl.uniform1i(u.uLookFrom, M.lookFrom); f("uLookM", ease(M.lookM));
+  const from = PALETTES[M.palFrom], to = PALETTES[M.palette], m = ease(M.palM), pal = new Float32Array(36);
+  for (let i = 0; i < 12; i++) for (let q = 0; q < 3; q++) pal[i * 3 + q] = (from[i][q] + (to[i][q] - from[i][q]) * m) / 255;
+  gl.uniform3fv(u.uPal, pal);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+// The birds layer, blended over the picture.
+function drawBirds() {
+  gl.useProgram(progL);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform2f(uL.uRes, W, H); gl.uniform1f(uL.uTime, M.t); gl.uniform1f(uL.uRun, ui.locked ? 0 : 1);
+  gl.uniform1f(uL.uBirdChance, ui.autoFlocks ? 0.75 : 0); gl.uniform1f(uL.uBirdSize, BIRD_SIZE);
+  const q = flockReq && M.t - flockReq.t0 < 45 ? flockReq : null;
+  gl.uniform1f(uL.uEvtT0, q ? q.t0 : -1); gl.uniform1f(uL.uEvtKind, q ? q.kind : -1);
+  gl.uniform1f(uL.uEvtSize, q ? q.size : -1); gl.uniform1f(uL.uEvtFrom, q ? q.from : 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.disable(gl.BLEND);
+}
+
+// The rain pass: the same uniforms as the Go demo. It reads the scene with mipmaps (the fog on the glass).
+function drawRain(rain) {
+  const s = M.s, u = uR;
+  gl.useProgram(progR);
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, fboTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, rain > 0.001 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (rain > 0.001) gl.generateMipmap(gl.TEXTURE_2D);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texZ);
+  const f = (n, v) => gl.uniform1f(u[n], v);
+  f("uUseMap", 0); gl.uniform2f(u.uRes, W, H); f("uTime", M.t);
+  f("uRain", rain); f("uDrops", s.drops); f("uDropSize", s.dropSize); f("uSlide", s.slideSp);
+  f("uFog", s.fogAmt); f("uStreaks", s.streakAmt); f("uSlant", Math.sin(s.WindDir * Math.PI / 180) * 0.15);
+  f("uRefract", s.refract); f("uSnow", M.snowNow());
+  f("uSnowLight", (s.groundTint[0] + s.groundTint[1] + s.groundTint[2]) / 3 * (1 - 0.3 * s.Overcast) + 0.15);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
 function draw() {
   size();
-  const w = S.over, E = { cov: S.cov + (S.ovCov - S.cov) * w, dens: S.dens * (1 + 0.8 * w), darken: S.ovDarken * w, flagDim: 1 - 0.3 * w };
-  const wd = S.windDir * Math.PI / 180, dir = [Math.sin(wd), Math.cos(wd)];
-  const az = S.sunAz * Math.PI / 180, el = S.sunEl * Math.PI / 180;
   gl.viewport(0, 0, W, H);
   gl.disable(gl.BLEND);
-  gl.useProgram(progS);
-  const u = uS;
-  gl.uniform2f(u.uRes, W, H);
-  gl.uniform1f(u.uCov, E.cov); gl.uniform1f(u.uSoft, S.soft); gl.uniform1f(u.uDens, E.dens);
-  gl.uniform1f(u.uDetail, S.detail); gl.uniform1f(u.uScale, S.scale); gl.uniform1f(u.uAlt, S.alt); gl.uniform1f(u.uHaze, S.haze);
-  gl.uniform2f(u.uWind, windOff[0], windOff[1]); gl.uniform2f(u.uChurn, churnOff, churnOff * 0.6);
-  gl.uniform1f(u.uFov, 70); gl.uniform1f(u.uHorizon, 0.65); gl.uniform1f(u.uHeading, 0); gl.uniform1f(u.uEye, 0.08);
-  gl.uniform3f(u.uSun, Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el));
-  gl.uniform3fv(u.uCloudCol, S.cloudCol); gl.uniform3fv(u.uShadeCol, S.shadeCol); gl.uniform3fv(u.uSunCol, S.sunCol);
-  gl.uniform1f(u.uBright, S.bright * S.bMul); gl.uniform1f(u.uSilver, S.silver * S.sMul); gl.uniform1f(u.uShadow, S.shadow * S.shMul);
-  gl.uniform1f(u.uDarken, E.darken); gl.uniform1f(u.uDelight, 0); gl.uniform1f(u.uGod, Math.max(0, S.godTotal));
-  gl.uniform1f(u.uL2On, S.l2op > 0.01 ? 1 : 0); gl.uniform1f(u.uL2Alt, S.l2alt); gl.uniform1f(u.uL2Scale, S.l2scale); gl.uniform1f(u.uL2Cov, S.l2cov);
-  gl.uniform1f(u.uL2Op, S.l2op); gl.uniform1f(u.uL2Stretch, S.l2stretch);
-  gl.uniform2f(u.uL2Wind, wind2, 0); gl.uniform2f(u.uWindDir, dir[0], dir[1]);
-  gl.uniform1f(u.uFlagStr, S.flagStr); gl.uniform1f(u.uFlagDim, E.flagDim * S.flagDim); gl.uniform1f(u.uSkyMode, 0); gl.uniform1f(u.uBlue, ui.flagSky ? 0 : 1);
-  gl.uniform1f(u.uT, simT); gl.uniform1f(u.uEdgeAA, 1);
-  gl.uniform3f(u.uGroundTint, S.ground[0] * S.gMul, S.ground[1] * S.gMul, S.ground[2] * S.gMul); gl.uniform3fv(u.uSkyTint, S.sky);
-  gl.uniform3fv(u.uPal, new Float32Array(S.pal));
-  gl.uniform1i(u.uLook, 0); gl.uniform1i(u.uLookFrom, 0); gl.uniform1f(u.uLookM, 1);
-  gl.uniform1f(u.uFlash, flashLevel); gl.uniform2f(u.uFlashPos, flashPos[0], flashPos[1]);
-  gl.uniform1f(u.uStars, S.stars);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-  if (flocks.length) {
-    gl.useProgram(progB);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform2f(uB.uRes, W, H);
-    gl.uniform1f(uB.uBirdCross, BIRD_CROSS); gl.uniform1f(uB.uBirdSize, 2.8);
-    gl.uniform1f(uB.uFade, 1 - S.locked); gl.uniform1f(uB.uTone, 0.3 + 0.7 * Math.min(1, S.bMul + 0.1));
-    for (const f of flocks) {
-      gl.uniform1f(uB.uSeed, f.seed); gl.uniform1f(uB.uAge, f.age); gl.uniform1f(uB.uKind, f.kind);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
-    gl.disable(gl.BLEND);
-  }
+  const rain = M.rain(), snow = M.snowNow(), glass = rain > 0.001 || snow > 0.001;
+  if (glass) { ensureFBO(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  drawScene();
+  drawBirds();
+  if (glass) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); drawRain(rain); }
 }
 
 // ---- loop ----
@@ -253,7 +268,6 @@ function updateRun() {
 function touch() {
   if (!gl || lost) return;
   if (running) return;
-  S = clone(target()); flashLevel = 0;
   size(); draw();
 }
 
@@ -271,34 +285,34 @@ function setScale(v, fromAuto) {
 }
 
 // ---- panel ----
-function pressed(group, name) {
-  document.querySelectorAll(`[data-${group}]`).forEach(b => b.setAttribute("aria-pressed", String(b.dataset[group] === name)));
+function pressed(name) {
+  document.querySelectorAll("[data-key]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.key === name)));
 }
-function setWeather(name) {
-  choice.weather = name; ui.userWind = null; pressed("weather", name);
-  const wv = (WEATHERS[name].set.wind ?? BASE.wind);
+function setKey(name) {
+  ui.userWind = null; pressed(name);
+  if (running) M.go(name); else M.jump(name);
+  if (ui.locked) M.lock(true);
+  const wv = Math.round(M.targetOf(name).WindSpeed);
   $("wind").value = wv; $("windV").textContent = wv + " m/s";
   touch();
 }
-function setTheme(name) { choice.theme = name; pressed("theme", name); touch(); }
 
 function bindPanel() {
-  document.querySelectorAll("[data-weather]").forEach(b => b.addEventListener("click", () => setWeather(b.dataset.weather)));
-  document.querySelectorAll("[data-theme]").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.theme)));
-  $("storm").addEventListener("click", () => { setWeather("storm"); if (ui.paused) { ui.paused = false; updateRun(); } });
+  document.querySelectorAll("[data-key]").forEach(b => b.addEventListener("click", () => setKey(b.dataset.key)));
+  $("storm").addEventListener("click", () => { setKey("rain"); if (ui.paused) { ui.paused = false; updateRun(); } });
   $("flock").addEventListener("click", () => { if (ui.paused) { ui.paused = false; updateRun(); } sendFlock($("kind").value); });
   $("play").addEventListener("click", () => { ui.paused = !ui.paused; updateRun(); });
-  $("lock").addEventListener("click", e => { ui.locked = !ui.locked; e.currentTarget.setAttribute("aria-pressed", String(ui.locked)); touch(); });
-  $("wind").addEventListener("input", e => { ui.userWind = +e.target.value; $("windV").textContent = e.target.value + " m/s"; touch(); });
+  $("lock").addEventListener("click", e => { ui.locked = !ui.locked; M.lock(ui.locked); e.currentTarget.setAttribute("aria-pressed", String(ui.locked)); touch(); });
+  $("wind").addEventListener("input", e => { ui.userWind = +e.target.value; M.s.WindSpeed = ui.userWind; $("windV").textContent = e.target.value + " m/s"; touch(); });
   $("scale").addEventListener("input", e => setScale(+e.target.value, false));
   $("lightning").addEventListener("change", e => { ui.lightning = e.target.checked; touch(); });
   $("flagsky").addEventListener("change", e => { ui.flagSky = e.target.checked; touch(); });
-  $("autoflock").addEventListener("change", e => { ui.autoFlocks = e.target.checked; });
+  $("autoflock").addEventListener("change", e => { ui.autoFlocks = e.target.checked; touch(); });
   $("autoq").addEventListener("change", e => { ui.autoQuality = e.target.checked; target30 = FPS_STEPS[0]; slow = 0; });
   $("lightning").checked = ui.lightning;
   $("scale").value = ui.scale; $("scaleV").textContent = Math.round(ui.scale * 100) + "%";
-  pressed("weather", choice.weather); pressed("theme", choice.theme);
-  $("wind").value = BASE.wind; $("windV").textContent = BASE.wind + " m/s";
+  pressed("noon");
+  const wv = Math.round(M.s.WindSpeed); $("wind").value = wv; $("windV").textContent = wv + " m/s";
 }
 
 // ---- start ----
@@ -307,13 +321,12 @@ function start() {
   try { ok = initGL(); } catch (e) { console.error(e); ok = false; }
   if (!ok) { document.body.classList.add("no-gl"); $("fallback").hidden = false; stage.classList.add("failed"); return; }
   document.body.classList.add("has-gl");
-  S = clone(target()); T = clone(S);
   bindPanel();
   new ResizeObserver(() => { if (!lost) { size(); if (!running) touch(); } }).observe(stage);
   new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; updateRun(); }).observe(stage);
   document.addEventListener("visibilitychange", updateRun);
   cv.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; updateRun(); $("fps").textContent = "The graphics card reset. Please wait."; });
-  cv.addEventListener("webglcontextrestored", () => { try { initGL(); lost = false; W = H = 0; updateRun(); touch(); } catch (err) { console.error(err); } });
+  cv.addEventListener("webglcontextrestored", () => { try { initGL(); lost = false; W = H = 0; fbo = null; updateRun(); touch(); } catch (err) { console.error(err); } });
   if (reduced) {
     $("note").textContent = "The sky is still, because your device asks for less motion. Press Play to move it.";
     $("note").hidden = false;
@@ -321,9 +334,10 @@ function start() {
   size(); draw();
   updateRun();
   if (new URLSearchParams(location.search).has("debug")) window.greyLive = {
-    setWeather, setTheme, sendFlock, setScale, ui, pause: () => { ui.paused = true; updateRun(); }, choice, flocks, advance: dt => { step(dt); draw(); },
+    tourAt: (t, w = 1080, h = 540) => { forced = [w, h]; ui.paused = true; updateRun(); M.tourTo(t); draw(); },
+    setKey, sendFlock, setScale, ui, M, pause: () => { ui.paused = true; updateRun(); }, advance: dt => { step(dt); draw(); },
     snap: (type = "image/jpeg") => { draw(); return cv.toDataURL(type, 0.9); },
-    flash: () => flashLevel, state: () => ({ fps, W, H, target30, running, simT }),
+    state: () => ({ fps, W, H, target30, running, simT: M.t, source: SOURCE }),
   };
 }
 start();
