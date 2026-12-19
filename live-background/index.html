@@ -50,26 +50,45 @@
           <button type="button" data-key="clear">Clear</button>
         </div>
         <p class="hint">These are the buttons of the desktop demo. Rain also brings thunder, with soft flashes. A change takes 5 seconds.</p>
+        <h3 id="lh">Layers</h3>
+        <div class="chips" role="group" aria-labelledby="lh">
+          <label class="check"><input id="l-clouds" type="checkbox" checked> Clouds</label>
+          <label class="check"><input id="l-shadows" type="checkbox" checked> Shadows</label>
+          <label class="check"><input id="autoflock" type="checkbox" checked> Birds</label>
+          <label class="check"><input id="flagsky" type="checkbox"> Flag sky</label>
+          <label class="check"><input id="l-rain" type="checkbox" checked> Rain and snow</label>
+          <label class="check"><input id="lightning" type="checkbox" checked> Lightning</label>
+        </div>
+      </div>
+      <div class="group">
+        <h3>Sliders</h3>
+        <label class="row" for="sunel"><span>Sun height</span><input id="sunel" type="range" min="3" max="89" step="1" value="35"><output id="sunelV">35°</output></label>
+        <label class="row" for="wind"><span>Wind</span><input id="wind" type="range" min="0" max="40" step="1" value="8"><output id="windV">8 m/s</output></label>
+        <label class="row" for="cover"><span>Cloud cover</span><input id="cover" type="range" min="0" max="1" step="0.01" value="0.45"><output id="coverV">45%</output></label>
+        <label class="row" for="shadow"><span>Shadow</span><input id="shadow" type="range" min="0" max="1" step="0.01" value="0.45"><output id="shadowV">45%</output></label>
+        <label class="row" for="rainamt"><span>Rain</span><input id="rainamt" type="range" min="0" max="1" step="0.01" value="0"><output id="rainamtV">0%</output></label>
+        <label class="row" for="speed"><span>Speed</span><input id="speed" type="range" min="0.25" max="4" step="0.25" value="1"><output id="speedV">1×</output></label>
       </div>
       <div class="group">
         <h3>Actions</h3>
         <div class="chips">
+          <button type="button" id="play" class="act" aria-pressed="false">Pause</button>
+          <button type="button" id="reset" class="act">Reset</button>
+          <button type="button" id="full" class="act">Full screen</button>
           <button type="button" id="flock" class="act">Send a flock</button>
           <select id="kind" aria-label="Kind of bird"><option value="any">Any birds</option><option value="swallows">Swallows</option><option value="gulls">Gulls</option><option value="geese">Geese</option></select>
-          <button type="button" id="storm" class="act">Storm preset</button>
           <button type="button" id="lock" class="act" aria-pressed="false">Lock screen</button>
-          <button type="button" id="play" class="act" aria-pressed="false">Pause</button>
+          <button type="button" id="storm" class="act">Storm preset</button>
         </div>
-        <p class="hint">Lock screen shows the idle sky: grey and slow, with no birds.</p>
-      </div>
-      <div class="group">
-        <h3>Settings</h3>
-        <label class="row" for="wind"><span>Wind</span><input id="wind" type="range" min="0" max="40" step="1" value="8"><output id="windV">8 m/s</output></label>
-        <label class="row" for="scale"><span>Render size</span><input id="scale" type="range" min="0.3" max="1" step="0.05" value="0.75"><output id="scaleV">75%</output></label>
+        <h3 id="rs">Render size</h3>
+        <div class="chips" role="group" aria-labelledby="rs">
+          <button type="button" data-scale="1">1</button>
+          <button type="button" data-scale="0.5">1/2</button>
+          <button type="button" data-scale="0.25">1/4</button>
+        </div>
+        <label class="row" for="scale"><span>Fine</span><input id="scale" type="range" min="0.25" max="1" step="0.05" value="0.75"><output id="scaleV">75%</output></label>
         <label class="check"><input id="autoq" type="checkbox" checked> Lower the cost when the page is slow</label>
-        <label class="check"><input id="flagsky" type="checkbox"> Show the GreyOS flag in the sky</label>
-        <label class="check"><input id="autoflock" type="checkbox" checked> Birds fly by from time to time</label>
-        <label class="check"><input id="lightning" type="checkbox" checked> Soft lightning in the storm (less than one flash in 3 seconds)</label>
+        <p class="hint">Lock screen shows the idle sky: grey and slow, with no birds. <a href="#developers">How it is built</a></p>
       </div>
     </div>
     <p class="status" id="fps" role="status" aria-live="off"></p>

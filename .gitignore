@@ -2,3 +2,7 @@ node_modules
 .cache
 dist
 public/distros
+
+# Third-party picture (not ours). Do not commit or publish without the owner decision in the main chat.
+public/img/bliss.jpg
+public/img/sky-mask.png

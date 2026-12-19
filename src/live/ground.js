@@ -19,6 +19,15 @@ function path(ctx, f) {
   ctx.closePath();
 }
 
+// The ground provider: it returns { ground, mask } canvases or images. The site tries the
+// picture and the sky mask of the desktop wallpaper (../img/bliss.jpg, ../img/sky-mask.png). If one
+// does not load (the files are not on the server), the hill of makeGround() stays.
+export async function loadPicture() {
+  const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = new URL(src, document.baseURI).href; });
+  const [ground, mask] = await Promise.all([load("../img/bliss.jpg"), load("../img/sky-mask.png")]);
+  return { ground, mask };
+}
+
 export function makeGround() {
   const g = document.createElement("canvas"); g.width = W; g.height = H;
   const m = document.createElement("canvas"); m.width = W; m.height = H;

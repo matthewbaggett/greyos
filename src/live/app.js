@@ -9,7 +9,7 @@ import sceneSrc from "./vendor/clouds.frag?raw";
 import rainSrc from "./vendor/rain.frag?raw";
 import birdsLayer from "./vendor/birds.layer.frag?raw";
 import { bakeNoiseRGBA, TEX_N } from "./vendor/noise.js";
-import { makeGround } from "./ground.js";
+import { makeGround, loadPicture } from "./ground.js";
 import { Model, KEYS, PALETTES, ease, SOURCE } from "./model.js";
 
 const $ = id => document.getElementById(id);
@@ -24,7 +24,9 @@ const FLASH_PEAK = 0.3;         // lightning: the highest brightness (the wallpa
 const BIRD_SIZE = 2.0;          // the bird layer has this as an option (uBirdSize)
 
 // ---- state ----
-const ui = { userScale: small ? 0.5 : 0.75, userWind: null, locked: false, lightning: !reduced, autoFlocks: true, flagSky: false, autoQuality: true, paused: reduced, scale: small ? 0.5 : 0.75 };
+const ui = { userScale: small ? 0.5 : 0.75, userWind: null, locked: false, lightning: !reduced, autoFlocks: true, flagSky: false, autoQuality: true, paused: reduced, scale: small ? 0.5 : 0.75, speed: 1 };
+const ov = {};                 // values that a slider holds (it stops a weather change from setting them)
+const layers = { clouds: true, shadows: true, rain: true };
 const M = new Model();
 M.jump("noon");
 let flockReq = null; // { t0, kind, size, from }: a flock on request (the bird layer flies one at a time)
@@ -104,6 +106,20 @@ function initGL() {
   gl.uniform1i(uR.uTex, 4); gl.uniform1i(uR.uDropMap, 3); gl.uniform1i(uR.uWipe, 3);
   return true;
 }
+// Try the real picture of the wallpaper; keep the drawn hill if it is not there.
+async function upgradeGround() {
+  try {
+    const { ground, mask } = await loadPicture();
+    if (!gl || lost) return;
+    for (const [unit, tex, img, mip] of [[1, texG, ground, true], [2, texM, mask, false]]) {
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    document.body.classList.add("has-picture");
+    touch();
+  } catch { /* the drawn hill stays */ }
+}
 function ensureFBO() {
   if (fbo && fboW === W && fboH === H) return;
   if (fbo) { gl.deleteFramebuffer(fbo); gl.deleteTexture(fboTex); }
@@ -130,9 +146,10 @@ function size() {
   if (w !== W || h !== H) { W = w; H = h; cv.width = W; cv.height = H; }
 }
 
+function applyOverrides() { for (const k in ov) M.s[k] = ov[k]; if (ov.rainAmt !== undefined) M.s.rainLink = 0; }
 function step(dt) {
-  M.step(dt);
-  if (ui.userWind !== null) M.s.WindSpeed = ui.userWind;
+  M.step(dt * ui.speed);
+  applyOverrides();
 }
 
 // The scene pass: the same uniforms as drawScene() in the Go demo.
@@ -144,15 +161,15 @@ function drawScene() {
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texM);
   const f = (n, v) => gl.uniform1f(u[n], v);
   gl.uniform2f(u.uRes, W, H);
-  f("uCov", e.Coverage); f("uSoft", s.Softness); f("uDens", e.Density); f("uDetail", s.Detail);
+  f("uCov", layers.clouds ? e.Coverage : -1); f("uSoft", s.Softness); f("uDens", e.Density); f("uDetail", s.Detail);
   f("uScale", s.Scale); f("uAlt", s.Altitude); f("uHaze", s.Haze);
   gl.uniform2f(u.uWind, M.windU, M.windV); gl.uniform2f(u.uChurn, M.churn, M.churn * 0.6);
   f("uFov", s.Fov); f("uHorizon", s.Horizon); f("uHeading", s.Heading); f("uEye", s.Eye);
   gl.uniform3fv(u.uSun, M.sun());
   gl.uniform3fv(u.uCloudCol, s.CloudCol); gl.uniform3fv(u.uShadeCol, s.ShadeCol); gl.uniform3fv(u.uSunCol, s.SunCol);
-  f("uBright", s.Brightness); f("uSilver", s.Silver); f("uShadow", s.Shadow);
+  f("uBright", s.Brightness); f("uSilver", s.Silver); f("uShadow", layers.shadows ? s.Shadow : 0);
   f("uDarken", e.Darken); f("uDelight", s.delight); f("uGod", s.godrays);
-  f("uL2On", s.L2On); f("uL2Alt", s.L2Alt); f("uL2Scale", s.L2Scale); f("uL2Cov", s.L2Cov);
+  f("uL2On", layers.clouds ? s.L2On : 0); f("uL2Alt", s.L2Alt); f("uL2Scale", s.L2Scale); f("uL2Cov", s.L2Cov);
   f("uL2Op", s.L2Opacity); f("uL2Stretch", s.L2Stretch);
   gl.uniform2f(u.uL2Wind, M.wind2, 0);
   const wd = s.WindDir * Math.PI / 180;
@@ -205,7 +222,7 @@ function draw() {
   size();
   gl.viewport(0, 0, W, H);
   gl.disable(gl.BLEND);
-  const rain = M.rain(), snow = M.snowNow(), glass = rain > 0.001 || snow > 0.001;
+  const rain = layers.rain ? M.rain() : 0, snow = layers.rain ? M.snowNow() : 0, glass = rain > 0.001 || snow > 0.001;
   if (glass) { ensureFBO(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   drawScene();
   drawBirds();
@@ -288,23 +305,48 @@ function setScale(v, fromAuto) {
 function pressed(name) {
   document.querySelectorAll("[data-key]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.key === name)));
 }
+const SL = { sunel: ["SunEl", v => v + "°"], wind: ["WindSpeed", v => v + " m/s"], cover: ["Coverage", v => Math.round(v * 100) + "%"],
+  shadow: ["Shadow", v => Math.round(v * 100) + "%"], rainamt: ["rainAmt", v => Math.round(v * 100) + "%"] };
+const shownRain = v => v.rainAmt * (1 + (ease((v.Overcast - 0.5) / 0.5) - 1) * Math.min(1, Math.max(0, v.rainLink)));
+function showSliders(vals) {
+  vals = { ...vals, rainAmt: shownRain(vals) };
+  for (const id in SL) { const [k, fmt] = SL[id]; $(id).value = vals[k]; $(id + "V").textContent = fmt(+(+vals[k]).toFixed(2)); }
+}
 function setKey(name) {
-  ui.userWind = null; pressed(name);
+  for (const k in ov) delete ov[k];
+  pressed(name);
   if (running) M.go(name); else M.jump(name);
   if (ui.locked) M.lock(true);
-  const wv = Math.round(M.targetOf(name).WindSpeed);
-  $("wind").value = wv; $("windV").textContent = wv + " m/s";
+  showSliders(M.targetOf(name));
   touch();
 }
+function setScale2(v) { document.querySelectorAll("[data-scale]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.scale === v))); setScale(v, false); }
 
 function bindPanel() {
   document.querySelectorAll("[data-key]").forEach(b => b.addEventListener("click", () => setKey(b.dataset.key)));
+  document.querySelectorAll("[data-scale]").forEach(b => b.addEventListener("click", () => setScale2(+b.dataset.scale)));
+  for (const id in SL) $(id).addEventListener("input", e => { const [k, fmt] = SL[id]; ov[k] = +e.target.value; $(id + "V").textContent = fmt(+e.target.value); applyOverrides(); touch(); });
+  $("speed").addEventListener("input", e => { ui.speed = +e.target.value; $("speedV").textContent = ui.speed + "×"; });
+  $("l-clouds").addEventListener("change", e => { layers.clouds = e.target.checked; touch(); });
+  $("l-shadows").addEventListener("change", e => { layers.shadows = e.target.checked; touch(); });
+  $("l-rain").addEventListener("change", e => { layers.rain = e.target.checked; touch(); });
+  $("reset").addEventListener("click", () => {
+    ui.speed = 1; $("speed").value = 1; $("speedV").textContent = "1×";
+    ui.locked = false; $("lock").setAttribute("aria-pressed", "false"); M.lock(false);
+    for (const id of ["l-clouds", "l-shadows", "l-rain", "autoflock", "lightning"]) $(id).checked = true;
+    layers.clouds = layers.shadows = layers.rain = ui.autoFlocks = ui.lightning = true;
+    $("flagsky").checked = ui.flagSky = false;
+    setScale(small ? 0.5 : 0.75, false); document.querySelectorAll("[data-scale]").forEach(b => b.setAttribute("aria-pressed", "false"));
+    setKey("noon");
+  });
+  $("full").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen(); else if (stage.requestFullscreen) stage.requestFullscreen(); });
+  if (!stage.requestFullscreen) $("full").hidden = true;
+  document.addEventListener("fullscreenchange", () => { $("full").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; touch(); });
   $("storm").addEventListener("click", () => { setKey("rain"); if (ui.paused) { ui.paused = false; updateRun(); } });
   $("flock").addEventListener("click", () => { if (ui.paused) { ui.paused = false; updateRun(); } sendFlock($("kind").value); });
   $("play").addEventListener("click", () => { ui.paused = !ui.paused; updateRun(); });
   $("lock").addEventListener("click", e => { ui.locked = !ui.locked; M.lock(ui.locked); e.currentTarget.setAttribute("aria-pressed", String(ui.locked)); touch(); });
-  $("wind").addEventListener("input", e => { ui.userWind = +e.target.value; M.s.WindSpeed = ui.userWind; $("windV").textContent = e.target.value + " m/s"; touch(); });
-  $("scale").addEventListener("input", e => setScale(+e.target.value, false));
+  $("scale").addEventListener("input", e => setScale2(+e.target.value));
   $("lightning").addEventListener("change", e => { ui.lightning = e.target.checked; touch(); });
   $("flagsky").addEventListener("change", e => { ui.flagSky = e.target.checked; touch(); });
   $("autoflock").addEventListener("change", e => { ui.autoFlocks = e.target.checked; touch(); });
@@ -312,7 +354,7 @@ function bindPanel() {
   $("lightning").checked = ui.lightning;
   $("scale").value = ui.scale; $("scaleV").textContent = Math.round(ui.scale * 100) + "%";
   pressed("noon");
-  const wv = Math.round(M.s.WindSpeed); $("wind").value = wv; $("windV").textContent = wv + " m/s";
+  showSliders(M.s);
 }
 
 // ---- start ----
@@ -321,6 +363,7 @@ function start() {
   try { ok = initGL(); } catch (e) { console.error(e); ok = false; }
   if (!ok) { document.body.classList.add("no-gl"); $("fallback").hidden = false; stage.classList.add("failed"); return; }
   document.body.classList.add("has-gl");
+  upgradeGround();
   bindPanel();
   new ResizeObserver(() => { if (!lost) { size(); if (!running) touch(); } }).observe(stage);
   new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; updateRun(); }).observe(stage);
@@ -335,7 +378,7 @@ function start() {
   updateRun();
   if (new URLSearchParams(location.search).has("debug")) window.greyLive = {
     tourAt: (t, w = 1080, h = 540) => { forced = [w, h]; ui.paused = true; updateRun(); M.tourTo(t); draw(); },
-    setKey, sendFlock, setScale, ui, M, pause: () => { ui.paused = true; updateRun(); }, advance: dt => { step(dt); draw(); },
+    setKey, sendFlock, setScale, ov, layers, ui, M, pause: () => { ui.paused = true; updateRun(); }, advance: dt => { step(dt); draw(); },
     snap: (type = "image/jpeg") => { draw(); return cv.toDataURL(type, 0.9); },
     state: () => ({ fps, W, H, target30, running, simT: M.t, source: SOURCE }),
   };
