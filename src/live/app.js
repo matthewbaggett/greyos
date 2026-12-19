@@ -97,7 +97,7 @@ function initGL() {
   texG = texture(1, ground, null, false, true);
   texM = texture(2, mask, null, false, false);
   gl.useProgram(progS);
-  gl.uniform1i(uS.uNoise, 0); gl.uniform1i(uS.uBliss, 1); gl.uniform1i(uS.uMask, 2);
+  gl.uniform1i(uS.uNoise, 0); gl.uniform1i(uS.uGround, 1); gl.uniform1i(uS.uMask, 2);
   return true;
 }
 

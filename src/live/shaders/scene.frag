@@ -7,7 +7,7 @@ precision highp float;
 in vec2 vUv;
 out vec4 o;
 
-uniform sampler2D uNoise, uBliss, uMask;
+uniform sampler2D uNoise, uGround, uMask;
 uniform vec2 uRes;
 // clouds
 uniform float uCov, uSoft, uDens, uDetail, uScale, uAlt, uHaze;
@@ -136,7 +136,7 @@ void main() {
   vec2 px = vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y);
   vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
   float m = texture(uMask, uv).r;
-  vec3 pic = texture(uBliss, uv).rgb;
+  vec3 pic = texture(uGround, uv).rgb;
   vec3 d = ray(px);
 
   // Sky: flag (or the Bliss sky), then layer 2, then layer 1.
@@ -198,7 +198,7 @@ void main() {
   }
 
   // Ground: take out the baked sun (de-light), then the cloud shadow.
-  vec3 low = textureLod(uBliss, uv, 5.0).rgb;
+  vec3 low = textureLod(uGround, uv, 5.0).rgb;
   float ll = dot(low, vec3(0.3, 0.59, 0.11)) + 0.02;
   vec3 g = pic * mix(1.0, 0.42 / ll, uDelight);
   // The hill rises above the horizon row. Move the ground depth down, so each
