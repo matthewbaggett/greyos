@@ -4,7 +4,7 @@
 .stage canvas{z-index:1}
 body.no-gl .stage canvas{display:none}
 body.has-gl .stage .poster{visibility:hidden}
-.scrim{position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,rgba(8,14,32,.62) 0,rgba(8,14,32,.32) 45%,rgba(8,14,32,0) 75%),linear-gradient(0deg,rgba(8,14,32,.35),rgba(8,14,32,0) 40%);pointer-events:none}
+.scrim{position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,rgba(8,14,32,.62) 0,rgba(8,14,32,.32) 45%,rgba(8,14,32,0) 75%),linear-gradient(0deg,rgba(8,14,32,.12),rgba(8,14,32,0) 30%);pointer-events:none}
 .stage-text{position:absolute;z-index:3;left:0;right:0;top:50%;transform:translateY(-58%);text-shadow:0 1px 14px rgba(0,0,20,.55)}
 .stage-text h1{font-size:clamp(30px,5.4vw,56px);line-height:1.08;margin:0 0 14px;max-width:15em}
 .stage-text .lead{color:#eef2fb;max-width:36em}
@@ -37,7 +37,7 @@ body.has-gl .stage .poster{visibility:hidden}
 .tablewrap th{background:var(--bg2)}
 h3{margin:22px 0 8px}
 .intro-m{display:none}
-@media(max-width:640px){nav a{padding:6px 8px}.stage{height:clamp(420px,66vh,620px)}.stage-text .lead{display:none}.intro-m{display:block;font-size:18px}.stage-text{transform:translateY(-52%)}.scrim{background:linear-gradient(0deg,rgba(8,14,32,.55),rgba(8,14,32,.25))}.row{grid-template-columns:76px 1fr 56px}}
+@media(max-width:640px){nav a{padding:6px 8px}.stage{height:clamp(420px,66vh,620px)}.stage-text .lead{display:none}.intro-m{display:block;font-size:18px}.stage-text{transform:translateY(-52%)}.scrim{background:linear-gradient(0deg,rgba(8,14,32,.25),rgba(8,14,32,.15))}.row{grid-template-columns:76px 1fr 56px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 /* Wide screens: the controls sit on the sky, so you see the change at once. */
 @media(min-width:1000px){

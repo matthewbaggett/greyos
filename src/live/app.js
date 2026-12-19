@@ -23,7 +23,7 @@ const FLASH_GAP = [3.5, 9.5];   // seconds between two flashes: never more than 
 
 // ---- state ----
 const choice = { weather: "cloudy", theme: "noon" };
-const ui = { userScale: small ? 0.5 : 0.75, userWind: null, locked: false, lightning: !reduced, autoFlocks: true, autoQuality: true, paused: reduced, scale: small ? 0.5 : 0.75 };
+const ui = { userScale: small ? 0.5 : 0.75, userWind: null, locked: false, lightning: !reduced, autoFlocks: true, flagSky: false, autoQuality: true, paused: reduced, scale: small ? 0.5 : 0.75 };
 let T = null; // target values
 let S = null; // shown values
 const num = v => typeof v === "number";
@@ -174,7 +174,7 @@ function draw() {
   gl.uniform1f(u.uL2On, S.l2op > 0.01 ? 1 : 0); gl.uniform1f(u.uL2Alt, S.l2alt); gl.uniform1f(u.uL2Scale, S.l2scale); gl.uniform1f(u.uL2Cov, S.l2cov);
   gl.uniform1f(u.uL2Op, S.l2op); gl.uniform1f(u.uL2Stretch, S.l2stretch);
   gl.uniform2f(u.uL2Wind, wind2, 0); gl.uniform2f(u.uWindDir, dir[0], dir[1]);
-  gl.uniform1f(u.uFlagStr, S.flagStr); gl.uniform1f(u.uFlagDim, E.flagDim * S.flagDim); gl.uniform1f(u.uSkyMode, 0);
+  gl.uniform1f(u.uFlagStr, S.flagStr); gl.uniform1f(u.uFlagDim, E.flagDim * S.flagDim); gl.uniform1f(u.uSkyMode, 0); gl.uniform1f(u.uBlue, ui.flagSky ? 0 : 1);
   gl.uniform1f(u.uT, simT); gl.uniform1f(u.uEdgeAA, 1);
   gl.uniform3f(u.uGroundTint, S.ground[0] * S.gMul, S.ground[1] * S.gMul, S.ground[2] * S.gMul); gl.uniform3fv(u.uSkyTint, S.sky);
   gl.uniform3fv(u.uPal, new Float32Array(S.pal));
@@ -292,6 +292,7 @@ function bindPanel() {
   $("wind").addEventListener("input", e => { ui.userWind = +e.target.value; $("windV").textContent = e.target.value + " m/s"; touch(); });
   $("scale").addEventListener("input", e => setScale(+e.target.value, false));
   $("lightning").addEventListener("change", e => { ui.lightning = e.target.checked; touch(); });
+  $("flagsky").addEventListener("change", e => { ui.flagSky = e.target.checked; touch(); });
   $("autoflock").addEventListener("change", e => { ui.autoFlocks = e.target.checked; });
   $("autoq").addEventListener("change", e => { ui.autoQuality = e.target.checked; target30 = FPS_STEPS[0]; slow = 0; });
   $("lightning").checked = ui.lightning;

@@ -28,6 +28,7 @@ uniform float uLookM;
 uniform vec3 uPal[12];
 // time of day: multiplies the ground and the flag sky (1, 1, 1 is noon)
 uniform vec3 uGroundTint, uSkyTint;
+uniform float uBlue; // 1 = plain blue sky, 0 = the GreyOS flag sky
 // thunder: flash strength (0 = none) and where it is, in 0..1 screen units
 uniform float uFlash;
 uniform vec2 uFlashPos;
@@ -142,6 +143,9 @@ void main() {
   // Sky: the flag, then layer 2 (cirrus), then layer 1.
   vec3 fl = flagLook(px, uLook);
   if (uLookM < 1.0 && uLookFrom != uLook) fl = mix(flagLook(px, uLookFrom), fl, uLookM);
+  // a blue sky gradient: pale at the horizon, deeper overhead
+  vec3 bl = mix(vec3(0.72, 0.86, 0.97), vec3(0.10, 0.38, 0.84), pow(clamp(d.z * 1.7, 0.0, 1.0), 0.55));
+  fl = mix(fl, bl, uBlue);
   vec3 sky = mix(fl, pic, uSkyMode) * uSkyTint;
   if (uStars > 0.0 && d.z > 0.02) {
     // Fixed stars on a grid. A star is a soft dot. They fade slowly, never flash.
@@ -207,7 +211,7 @@ void main() {
   vec2 G = d.xy / -dz * uEye;
   vec2 C = G + uSun.xy / uSun.z * (uAlt + uEye);
   float gd = dens(C / uScale - uWind, 1.0, 1.0);
-  float lit = 1.0 - uShadow * (1.0 - exp(-uDens * gd * 1.5));
+  float lit = 1.0 - 0.6 * uShadow * (1.0 - exp(-uDens * gd * 1.5));
   if (uL2On > 0.5) lit *= 1.0 - uShadow * 0.3 * uL2Op * cirrus(G + uSun.xy / uSun.z * (uL2Alt + uEye));
   lit *= 1.0 - 0.5 * uDarken;
   g *= lit * uGroundTint;
