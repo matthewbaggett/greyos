@@ -139,7 +139,7 @@ void main() {
   vec3 pic = texture(uGround, uv).rgb;
   vec3 d = ray(px);
 
-  // Sky: flag (or the Bliss sky), then layer 2, then layer 1.
+  // Sky: the flag, then layer 2 (cirrus), then layer 1.
   vec3 fl = flagLook(px, uLook);
   if (uLookM < 1.0 && uLookFrom != uLook) fl = mix(flagLook(px, uLookFrom), fl, uLookM);
   vec3 sky = mix(fl, pic, uSkyMode) * uSkyTint;
