@@ -145,7 +145,7 @@ export class Model {
   effective() {
     const p = this.s, w = p.Overcast;
     return {
-      Coverage: p.Coverage + (p.OvCoverage - p.Coverage) * w, Density: p.Density * (1 + 0.8 * w),
+      Coverage: p.Coverage + (p.OvCoverage - p.Coverage) * w, Density: p.Density * (1 + p.OvDensity * w),
       WindSpeed: p.WindSpeed * (1 + (p.OvWind - 1) * w), Churn: p.Churn + (1 - p.Churn) * w,
       Darken: p.OvDarken * w, FlagDim: 1 - 0.3 * w,
     };

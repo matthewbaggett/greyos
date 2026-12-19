@@ -1,4 +1,4 @@
-// Generated from win-tc d5df6fa325 (wallpaper/clouds/noise.js) by scripts/sync-win-tc.mjs. Do not edit by hand.
+// Generated from win-tc c46cc21067 (wallpaper/clouds/noise.js) by scripts/sync-win-tc.mjs. Do not edit by hand.
 // The shared cloud noise. The Go demo (go/field.go) bakes the same texture.
 // A 256 x 256 tile. Two channels (R, G). Each is value-noise fbm with five
 // octaves (4, 8, 16, 32, 64 cells), so the tile repeats with no seam.

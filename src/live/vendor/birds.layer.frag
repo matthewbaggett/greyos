@@ -1,4 +1,4 @@
-// Generated from win-tc d5df6fa325 (wallpaper/clouds/layers/32-birds.frag) by scripts/sync-win-tc.mjs. Do not edit by hand.
+// Generated from win-tc c46cc21067 (wallpaper/clouds/layers/32-birds.frag) by scripts/sync-win-tc.mjs. Do not edit by hand.
 // blend: over
 // gate: uBirdChance uEvtT0
 // Birds for the live wallpaper GL back end. GLSL ES 1.00 (GLES2).

@@ -1,5 +1,5 @@
 #version 300 es
-// Generated from win-tc d5df6fa325 (wallpaper/clouds/shaders/rain.frag) by scripts/sync-win-tc.mjs. Do not edit by hand.
+// Generated from win-tc c46cc21067 (wallpaper/clouds/shaders/rain.frag) by scripts/sync-win-tc.mjs. Do not edit by hand.
 // Rain on the glass. A second pass over the rendered scene (uTex, with mipmaps).
 // Layers: falling rain behind the glass, fog on the glass, still drops,
 // drops that slide down and leave a clear trail. The drops refract the scene.

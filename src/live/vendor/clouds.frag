@@ -1,5 +1,5 @@
 #version 300 es
-// Generated from win-tc d5df6fa325 (wallpaper/clouds/shaders/clouds.frag) by scripts/sync-win-tc.mjs. Do not edit by hand.
+// Generated from win-tc c46cc21067 (wallpaper/clouds/shaders/clouds.frag) by scripts/sync-win-tc.mjs. Do not edit by hand.
 // greyOS live wallpaper: clouds over a hill and the greyOS flag.
 // GLSL ES 3.00, so the same file runs in WebGL2 (clouds.html), in the Go demo
 // (GLES 3 through GLFW) and on the Gemini (panfrost, Mali-T880, GLES 3.1).
