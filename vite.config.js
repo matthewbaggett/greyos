@@ -9,6 +9,7 @@ export default {
       index: resolve(import.meta.dirname, "index.html"),
       demo: resolve(import.meta.dirname, "demo.html"),
       install: resolve(import.meta.dirname, "install.html"),
+      live: resolve(import.meta.dirname, "live-background/index.html"),
     } },
   },
   server: { headers: coi },

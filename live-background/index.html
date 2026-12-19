@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreyOS live background: clouds, shadows, birds and weather</title>
+<meta name="description" content="The GreyOS live background draws drifting clouds, cloud shadows and flocks of birds on the GPU. Try it in your browser.">
+<link rel="icon" href="/img/logo.svg">
+<script type="module" src="/src/live/main.js"></script>
+</head>
+<body>
+<header class="top"><div class="top-in"><a class="brand" href="../"><img src="/img/logo.svg" alt="">GreyOS</a><nav><a href="../">Home</a><a href="../demo.html">Demo</a><a href="../install.html">Install</a><a href="./" aria-current="page">Live background</a></nav></div></header>
+<main>
+
+<section class="stage" id="stage">
+  <img class="poster" src="/img/live-background-poster.jpg" alt="" width="1009" height="568">
+  <canvas id="c" role="img" aria-label="A live sky with moving clouds over a green hill"></canvas>
+  <div class="scrim"></div>
+  <div class="stage-text wrap">
+    <p class="eyebrow">GreyOS live background</p>
+    <h1>A sky that moves on your desktop.</h1>
+    <p class="lead">The live background draws drifting clouds, cloud shadows, and flocks of birds. It uses the GPU and it costs very little. This sky is the real shader code. It runs in your browser now.</p>
+    <p><a class="btn primary" href="#controls">Use the controls</a><a class="btn" href="#developers">For developers</a></p>
+  </div>
+  <p id="note" class="note" hidden></p>
+  <div id="fallback" class="fallback" hidden>
+    <h2>Your browser cannot show the live sky</h2>
+    <p>This page needs WebGL 2. Your browser does not give it. The picture shows what the sky looks like. Try a new version of Firefox, Chrome, Edge, or Safari. Check that hardware acceleration is on.</p>
+  </div>
+</section>
+
+<section class="panel" id="controls" aria-labelledby="controls-h">
+  <div class="wrap">
+    <h2 id="controls-h">Try it</h2>
+    <p class="muted">Change the sky. Nothing is sent to a server. The page makes no sound.</p>
+    <div class="grid">
+      <div class="group">
+        <h3 id="wh">Weather</h3>
+        <div class="chips" role="group" aria-labelledby="wh">
+          <button type="button" data-weather="clear">Clear</button>
+          <button type="button" data-weather="fair">Fair</button>
+          <button type="button" data-weather="cloudy">Cloudy</button>
+          <button type="button" data-weather="overcast">Overcast</button>
+          <button type="button" data-weather="storm">Storm</button>
+          <button type="button" disabled aria-label="Rain, coming soon">Rain</button>
+          <button type="button" disabled aria-label="Fog, coming soon">Fog</button>
+          <button type="button" disabled aria-label="Snow, coming soon">Snow</button>
+        </div>
+        <p class="hint">Rain, fog, and snow are coming. The storm here shows the clouds, the wind, and soft flashes.</p>
+      </div>
+      <div class="group">
+        <h3 id="th">Time of day</h3>
+        <div class="chips" role="group" aria-labelledby="th">
+          <button type="button" data-theme="morning">Morning</button>
+          <button type="button" data-theme="noon">Noon</button>
+          <button type="button" data-theme="afternoon">Afternoon</button>
+          <button type="button" data-theme="golden">Golden</button>
+          <button type="button" data-theme="dusk">Dusk</button>
+          <button type="button" data-theme="night">Night</button>
+        </div>
+      </div>
+      <div class="group">
+        <h3>Actions</h3>
+        <div class="chips">
+          <button type="button" id="flock" class="act">Send a flock</button>
+          <select id="kind" aria-label="Kind of bird"><option value="any">Any birds</option><option value="swallows">Swallows</option><option value="gulls">Gulls</option><option value="geese">Geese</option></select>
+          <button type="button" id="storm" class="act">Storm preset</button>
+          <button type="button" id="lock" class="act" aria-pressed="false">Lock screen</button>
+          <button type="button" id="play" class="act" aria-pressed="false">Pause</button>
+        </div>
+        <p class="hint">Lock screen shows the idle sky: grey and slow, with no birds.</p>
+      </div>
+      <div class="group">
+        <h3>Settings</h3>
+        <label class="row" for="wind"><span>Wind</span><input id="wind" type="range" min="0" max="40" step="1" value="8"><output id="windV">8 m/s</output></label>
+        <label class="row" for="scale"><span>Render size</span><input id="scale" type="range" min="0.3" max="1" step="0.05" value="0.75"><output id="scaleV">75%</output></label>
+        <label class="check"><input id="autoq" type="checkbox" checked> Lower the cost when the page is slow</label>
+        <label class="check"><input id="autoflock" type="checkbox" checked> Birds fly by from time to time</label>
+        <label class="check"><input id="lightning" type="checkbox" checked> Soft lightning in the storm (less than one flash in 3 seconds)</label>
+      </div>
+    </div>
+    <p class="status" id="fps" role="status" aria-live="off"></p>
+  </div>
+</section>
+
+<section id="features"><div class="wrap">
+  <h2>What the live background does</h2>
+  <p class="intro-m">The live background draws drifting clouds, cloud shadows, and flocks of birds. It uses the GPU and it costs very little. The sky above is the real shader code. It runs in your browser now.</p>
+  <div class="cards">
+    <article class="card"><h3>Clouds</h3><span class="tag">In the wallpaper</span><p>Clouds drift over the sky and change shape as they go. Near the horizon they are small and flat. Overhead they are large. A thin cirrus layer sits above them.</p></article>
+    <article class="card"><h3>Cloud shadows</h3><span class="tag">In the wallpaper</span><p>The same clouds put shadows on the hill. The shadows move with the clouds, so the scene looks real.</p></article>
+    <article class="card"><h3>Birds</h3><span class="tag">In the wallpaper</span><p>Flocks of swallows, gulls, and geese cross the sky from time to time. Swallows swirl. Gulls glide, then beat their wings. Geese fly in a V.</p></article>
+    <article class="card"><h3>Weather</h3><span class="tag">Clear to overcast now</span><p>Clear, fair, cloudy, and overcast work now. Rain, fog, snow, and a storm with lightning are coming.</p></article>
+    <article class="card"><h3>Time of day</h3><span class="tag">In the wallpaper</span><p>Themes change the light from morning to night. The sun moves, the colours change, and the stars come out at night. The theme can follow the clock.</p></article>
+    <article class="card"><h3>Idle motion</h3><span class="tag">Version 2</span><p>When you lock the screen, the sky turns grey. The clouds can keep a slow motion at 2 frames a second, or they can stop. On the Gemini the default is to stop, so it costs nothing.</p></article>
+    <article class="card"><h3>Heat governor</h3><span class="tag">In the wallpaper</span><p>The live background slows itself when the device is warm. It does not make a warm device hotter.</p></article>
+    <article class="card"><h3>Low cost</h3><span class="tag">Measured</span><p>On an Intel tablet one frame takes about 12 ms. The wallpaper runs at 5 to 20 frames a second. The Gemini uses its GPU. A software path takes over when there is no GPU.</p></article>
+  </div>
+  <p class="muted">The wallpaper is part of Win-TC, the desktop of GreyOS. It asks for fewer frames when the battery is low, when a window covers it, and when the screen is off.</p>
+</div></section>
+
+<section class="alt" id="developers"><div class="wrap">
+  <h2>For developers</h2>
+  <p>The live background has a control interface on the D-Bus session bus. Use it from a script, a panel, or a tool. Version 2 adds weather, themes, and events. Version 2 is in review, so names can change before the release.</p>
+  <table class="kv">
+    <tr><th>Bus name</th><td><code>org.wintc.LiveWallpaper1</code></td></tr>
+    <tr><th>Object path</th><td><code>/org/wintc/LiveWallpaper1</code></td></tr>
+    <tr><th>Interface</th><td><code>org.wintc.LiveWallpaper1</code>, version 2 (read the property <code>Version</code>)</td></tr>
+    <tr><th>Switch off</th><td><code>wintc-live-wallpaper -nodbus</code></td></tr>
+  </table>
+  <h3>Methods</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Method</th><th>Arguments</th><th>What it does</th></tr></thead>
+    <tbody>
+    <tr><td><code>ListWeathers</code></td><td></td><td>Returns the weather list: <code>clear</code>, <code>fair</code>, <code>cloudy</code>, <code>overcast</code>, <code>fog</code>, <code>drizzle</code>, <code>rain</code>, <code>storm</code>, <code>snow</code>, <code>auto</code>. Each entry tells if it works now.</td></tr>
+    <tr><td><code>SetWeather</code></td><td><code>s name</code>, <code>a{sv} options</code></td><td>Changes the weather. Options: <code>transition</code> (seconds), <code>wind</code> (m/s), <code>intensity</code>.</td></tr>
+    <tr><td><code>ListThemes</code></td><td></td><td>Returns the themes: <code>auto</code>, <code>morning</code>, <code>noon</code>, <code>afternoon</code>, <code>golden</code>, <code>dusk</code>, <code>night</code>.</td></tr>
+    <tr><td><code>SetTheme</code></td><td><code>s name</code>, <code>a{sv} options</code></td><td>Changes the light. Option: <code>transition</code> (0 to 600 seconds).</td></tr>
+    <tr><td><code>ListEvents</code></td><td></td><td>Returns the events: <code>birds</code>, <code>flyby</code>, <code>banner</code>, <code>lightning</code>, <code>god-rays</code>, <code>tour</code>.</td></tr>
+    <tr><td><code>TriggerEvent</code></td><td><code>s name</code>, <code>a{sv} options</code></td><td>Starts a short show. Returns the event id. For <code>birds</code>: <code>kind</code>, <code>size</code>, <code>from</code>.</td></tr>
+    <tr><td><code>CancelEvent</code></td><td><code>u id</code></td><td>Ends an event early.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Version 1 methods stay: <code>Pause</code>, <code>Resume</code>, <code>SetScene</code>, <code>ListScenes</code>, <code>SetParam</code>, <code>DescribeParams</code>, <code>GetState</code>, <code>Reset</code>.</p>
+  <h3>Properties</h3>
+  <p><code>Weather</code>, <code>Theme</code>, <code>Sky</code>, <code>AutoWeather</code>, <code>AutoEvents</code>, <code>IdleMotion</code> (0 to 1), <code>IdleFps</code> (0.5 to 5), and <code>FpsCap</code> can be read and written. <code>ActiveEvents</code>, <code>Capabilities</code>, <code>State</code>, <code>Backend</code>, <code>CurrentFps</code>, and <code>Version</code> are read only.</p>
+  <h3>Signals</h3>
+  <p><code>WeatherChanged</code>, <code>ThemeChanged</code>, <code>EventStarted</code>, <code>EventEnded</code>, <code>StateChanged</code>, and <code>FrameRateChanged</code>. The program sends no signal for the frame rate each second. Read <code>CurrentFps</code> with <code>GetState</code>.</p>
+  <h3>Rules</h3>
+  <ul>
+    <li>Every name comes from a fixed list. A wrong name or a value out of range returns <code>InvalidArgs</code>. A failed call changes nothing.</li>
+    <li>An entry that does not work on this route returns <code>NotSupported</code>. The software route (the Gemini today) supports <code>clear</code> and the <code>noon</code> theme only.</li>
+    <li>A change lives in memory. The program writes no file. <code>Reset</code> goes back to the command line values.</li>
+  </ul>
+  <h3>Examples</h3>
+<pre><code>gdbus call --session --dest org.wintc.LiveWallpaper1 \
+  --object-path /org/wintc/LiveWallpaper1 \
+  --method org.wintc.LiveWallpaper1.SetWeather storm '{}'
+
+gdbus call --session --dest org.wintc.LiveWallpaper1 \
+  --object-path /org/wintc/LiveWallpaper1 \
+  --method org.wintc.LiveWallpaper1.SetTheme golden '{}'
+
+gdbus call --session --dest org.wintc.LiveWallpaper1 \
+  --object-path /org/wintc/LiveWallpaper1 \
+  --method org.wintc.LiveWallpaper1.TriggerEvent birds '{"kind": &lt;"geese"&gt;}'
+
+gdbus monitor --session --dest org.wintc.LiveWallpaper1</code></pre>
+</div></section>
+
+<section id="about"><div class="wrap">
+  <h2>About this page</h2>
+  <p>The sky on this page uses the shaders of the Win-TC live wallpaper, changed to run in WebGL 2. The hill is drawn by the page. The page has no photo, no sound, no font from a server, and no code from a server. It keeps no data about you.</p>
+  <p>The page stops when you hide the tab. It starts paused if your device asks for less motion. It lowers the render size and the frame rate when it is slow. The lightning is soft, and it never flashes more than once in 3 seconds.</p>
+</div></section>
+</main>
+<footer><div class="wrap">GreyOS is an Alpine Linux desktop in the style of Windows XP. <a href="../">Back to the home page</a>.</div></footer>
+</body>
+</html>

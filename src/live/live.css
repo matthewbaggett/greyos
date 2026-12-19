@@ -1,0 +1,62 @@
+/* Live background page. Uses the variables of ../style.css. No external files. */
+.stage{position:relative;height:clamp(440px,74vh,760px);background:#16345f;overflow:hidden;color:#fff;isolation:isolate}
+.stage .poster,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.stage canvas{z-index:1}
+body.no-gl .stage canvas{display:none}
+body.has-gl .stage .poster{visibility:hidden}
+.scrim{position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,rgba(8,14,32,.62) 0,rgba(8,14,32,.32) 45%,rgba(8,14,32,0) 75%),linear-gradient(0deg,rgba(8,14,32,.35),rgba(8,14,32,0) 40%);pointer-events:none}
+.stage-text{position:absolute;z-index:3;left:0;right:0;top:50%;transform:translateY(-58%);text-shadow:0 1px 14px rgba(0,0,20,.55)}
+.stage-text h1{font-size:clamp(30px,5.4vw,56px);line-height:1.08;margin:0 0 14px;max-width:15em}
+.stage-text .lead{color:#eef2fb;max-width:36em}
+.stage-text .btn{text-shadow:none;background:rgba(10,20,45,.35);backdrop-filter:blur(4px)}
+.stage-text .btn.primary{background:var(--teal)}
+.note{position:absolute;z-index:3;left:12px;bottom:12px;right:12px;margin:0;background:rgba(8,14,32,.78);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px}
+.fallback{position:absolute;z-index:4;left:50%;bottom:20px;transform:translateX(-50%);width:min(92%,640px);background:rgba(8,14,32,.88);color:#fff;border-radius:12px;padding:14px 18px}
+.fallback h2{margin:0 0 6px;font-size:19px}.fallback p{margin:0}
+.panel{background:var(--bg2);padding:30px 0 34px;border-bottom:1px solid var(--line)}
+.panel h2{margin:0 0 4px}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px 26px;margin-top:14px}
+.group h3{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips button,.chips select{font:600 15px var(--font);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 13px;min-height:40px;cursor:pointer}
+.chips button:hover:not(:disabled){border-color:var(--accent)}
+.chips button[aria-pressed=true]:not(.act){background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
+.chips button.act[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chips button:disabled{opacity:.5;cursor:not-allowed}
+.chips button:focus-visible,.chips select:focus-visible,input:focus-visible{outline:3px solid #ffbe3d;outline-offset:2px}
+.hint{font-size:14px;color:var(--muted);margin:8px 0 0}
+.row{display:grid;grid-template-columns:90px 1fr 64px;align-items:center;gap:8px;margin:0 0 8px;font-weight:600}
+.row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.row input[type=range]{width:100%;min-height:32px}
+.check{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:15px}.check input{margin-top:.35em}
+.status{margin:16px 0 0;font:14px var(--mono);color:var(--muted);min-height:1.5em}
+.card{position:relative}.tag{display:inline-block;font-size:12px;font-weight:700;background:var(--bg2);color:var(--accent);border-radius:20px;padding:1px 10px;margin:-4px 0 8px;border:1px solid var(--line)}
+.kv{border-collapse:collapse;margin:0 0 10px}.kv th{text-align:left;padding:4px 18px 4px 0;color:var(--muted);font-weight:600;white-space:nowrap}.kv td{padding:4px 0}
+.tablewrap{overflow-x:auto}.tablewrap table{border-collapse:collapse;width:100%;min-width:640px;background:var(--surface);border:1px solid var(--line)}
+.tablewrap th,.tablewrap td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:15px}
+.tablewrap th{background:var(--bg2)}
+h3{margin:22px 0 8px}
+.intro-m{display:none}
+@media(max-width:640px){nav a{padding:6px 8px}.stage{height:clamp(420px,66vh,620px)}.stage-text .lead{display:none}.intro-m{display:block;font-size:18px}.stage-text{transform:translateY(-52%)}.scrim{background:linear-gradient(0deg,rgba(8,14,32,.55),rgba(8,14,32,.25))}.row{grid-template-columns:76px 1fr 56px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+/* Wide screens: the controls sit on the sky, so you see the change at once. */
+@media(min-width:1000px){
+  .stage{height:clamp(600px,88vh,820px)}
+  .stage-text{top:38%}
+  .panel{position:relative;z-index:4;margin-top:-262px;background:none;border:0;padding:0 0 30px}
+  .panel .wrap{background:rgba(8,14,32,.78);backdrop-filter:blur(10px);color:#eef2fb;border-radius:16px;padding:14px 22px 12px;max-width:1160px;border:1px solid rgba(255,255,255,.14)}
+  .panel h2,.panel .muted{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .panel .grid{grid-template-columns:1.25fr 1fr 1fr 1.25fr;gap:10px 24px;margin-top:0}
+  .panel .group h3,.panel .hint,.panel .status{color:#aab6d2}
+  .panel .chips button,.panel .chips select{padding:6px 11px;min-height:36px;font-size:14px}
+  .panel .row output{color:#aab6d2}
+  .panel .check{font-size:14px;margin:2px 0}
+  .panel .hint{font-size:13px;margin-top:6px}
+  .panel .status{margin:8px 0 0}
+  #features{padding-top:30px}
+}
+/* No WebGL 2: show the picture and the message. The controls would do nothing. */
+body.no-gl .panel{display:none}
+body.no-gl .stage{height:clamp(440px,70vh,640px)}
+body.no-gl .stage-text .btn.primary{display:none}
+body.no-gl .stage-text{top:44%}
