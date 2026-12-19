@@ -60,3 +60,5 @@ body.no-gl .panel{display:none}
 body.no-gl .stage{height:clamp(440px,70vh,640px)}
 body.no-gl .stage-text .btn.primary{display:none}
 body.no-gl .stage-text{top:44%}
+
+.devfps{position:absolute;top:10px;right:14px;z-index:4;margin:0;font:12px ui-monospace,monospace;color:rgba(255,255,255,.55);text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none}

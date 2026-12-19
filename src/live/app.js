@@ -288,7 +288,15 @@ function touch() {
   size(); draw();
 }
 
+// Developer flag: ?dev=1 turns it on and remembers it, ?dev=0 turns it off, the key D toggles it.
+let dev = false;
+try { const q = new URLSearchParams(location.search).get("dev"); if (q === "1") localStorage.setItem("greyDev", "1"); else if (q === "0") localStorage.removeItem("greyDev"); dev = localStorage.getItem("greyDev") === "1"; } catch { dev = new URLSearchParams(location.search).get("dev") === "1"; }
+function toggleDev() { dev = !dev; try { dev ? localStorage.setItem("greyDev", "1") : localStorage.removeItem("greyDev"); } catch { /* no storage */ } readout(); }
+document.addEventListener("keydown", e => { if ((e.key === "d" || e.key === "D") && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) toggleDev(); });
+
 function readout() {
+  const dv = $("devfps");
+  if (dv) { dv.hidden = !dev || !gl; if (dev) dv.textContent = running && fps > 0 ? `${fps.toFixed(0)} fps · ${(1000 / fps).toFixed(0)} ms` : "stopped"; }
   const r = $("fps");
   if (!gl) { r.textContent = ""; return; }
   r.textContent = running ? `${fps.toFixed(0)} fps (aim ${target30}) · ${W}×${H} px` : `stopped · ${W}×${H} px`;
