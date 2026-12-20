@@ -240,7 +240,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now; lastDraw = now;
   step(dt); draw();
   fpsN++;
-  if (now - fpsT >= 1000) {
+  if (now - fpsT >= (fps > 0 ? 1000 : 400)) {
     fps = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now;
     if (warm > 0) warm--; else adapt();
     readout();
@@ -291,12 +291,14 @@ function touch() {
 // Developer flag: ?dev=1 turns it on and remembers it, ?dev=0 turns it off, the key D toggles it.
 let dev = false;
 try { const q = new URLSearchParams(location.search).get("dev"); if (q === "1") localStorage.setItem("greyDev", "1"); else if (q === "0") localStorage.removeItem("greyDev"); dev = localStorage.getItem("greyDev") === "1"; } catch { dev = new URLSearchParams(location.search).get("dev") === "1"; }
-function toggleDev() { dev = !dev; try { dev ? localStorage.setItem("greyDev", "1") : localStorage.removeItem("greyDev"); } catch { /* no storage */ } readout(); }
+function toggleDev() { setDev(!dev); }
+function setDev(v) { dev = v; try { dev ? localStorage.setItem("greyDev", "1") : localStorage.removeItem("greyDev"); } catch { /* no storage */ } const c = $("devtoggle"); if (c) c.checked = dev; readout(); }
+{ const c = $("devtoggle"); if (c) { c.checked = dev; c.addEventListener("change", () => setDev(c.checked)); } }
 document.addEventListener("keydown", e => { if ((e.key === "d" || e.key === "D") && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) toggleDev(); });
 
 function readout() {
   const dv = $("devfps");
-  if (dv) { dv.hidden = !dev || !gl; if (dev) dv.textContent = running && fps > 0 ? `${fps.toFixed(0)} fps · ${(1000 / fps).toFixed(0)} ms` : "stopped"; }
+  if (dv) { dv.hidden = !dev || !gl; if (dev) dv.textContent = running && fps > 0 ? `${fps.toFixed(0)} fps · ${(1000 / fps).toFixed(0)} ms` : running ? "… fps" : "stopped"; }
   const r = $("fps");
   if (!gl) { r.textContent = ""; return; }
   r.textContent = running ? `${fps.toFixed(0)} fps (aim ${target30}) · ${W}×${H} px` : `stopped · ${W}×${H} px`;
