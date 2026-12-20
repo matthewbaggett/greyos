@@ -1,3 +1,17 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GreyOS demo</title><link rel="icon" href="/img/logo.svg"></head><body><header class="top"><div class="top-in"><a class="brand" href="./"><img src="/img/logo.svg" alt="">GreyOS</a><nav><a href="./">Home</a><a href="demo.html">Demo</a><a href="install.html">Install</a><a href="live-background/">Live background</a></nav></div></header>
-<main><div id="msg"><h1>GreyOS demo</h1><p>This is Alpine Linux for aarch64. It runs in your browser, on your computer. Nothing is sent to a server.</p><div id="warn"></div></div>
-<div class="xp"><div class="xp-bar"><img src="/img/logo.svg" alt=""><b>GreyOS: Command Prompt</b><span><i></i><i></i><i></i></span></div><div id="term"></div><div class="xp-status"><span id="state">Starting</span><span>Try: <code>uname -a</code>, <code>cat /etc/os-release</code>, <code>apk --version</code></span></div></div></main><footer><div class="wrap">GreyOS is an Alpine Linux desktop in the style of Windows XP. The demo runs on <a href="https://github.com/pithings/unkernel">unkernel</a> (MIT and GPL-2.0-only).</div></footer><script type="module" src="/src/demo.js"></script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GreyOS demo</title><link rel="icon" href="/img/logo.svg"><link rel="prefetch" href="/distros/alpine.bin" as="fetch"></head><body><section id="login" class="login" aria-labelledby="login-h">
+  <div class="login-top"></div>
+  <div class="login-mid">
+    <div class="login-brand"><img src="/img/logo.svg" alt="" width="96" height="96"><h1 id="login-h">GreyOS</h1><p>To begin, click your user name.</p></div>
+    <div class="login-users">
+      <button type="button" id="user" class="login-user" aria-describedby="user-note">
+        <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><defs><linearGradient id="av" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe3c9"/><stop offset="1" stop-color="#1c8f7e"/></linearGradient></defs><rect width="64" height="64" rx="10" fill="url(#av)"/><circle cx="32" cy="25" r="11" fill="#e9fbf7"/><path d="M10 58c2-14 12-20 22-20s20 6 22 20z" fill="#e9fbf7"/></svg>
+        <span><b>whimsical</b><i id="user-note">Demo account. It has no password.</i></span>
+      </button>
+      <p id="login-msg" class="login-msg" role="status"></p>
+    </div>
+  </div>
+  <div class="login-bot"><span>Nothing is sent to a server. The session runs in your browser.</span></div>
+</section>
+<header class="top"><div class="top-in"><a class="brand" href="./"><img src="/img/logo.svg" alt="">GreyOS</a><nav><a href="./">Home</a><a href="demo.html">Demo</a><a href="install.html">Install</a><a href="live-background/">Live background</a></nav></div></header>
+<main id="session" hidden><div id="msg"><h1>GreyOS demo</h1><p>This is Alpine Linux for aarch64. It runs in your browser, on your computer. Nothing is sent to a server.</p><div id="warn"></div></div>
+<div class="xp"><div class="xp-bar"><img src="/img/logo.svg" alt=""><b>GreyOS: whimsical@greyos</b><span><i></i><i></i><i></i></span></div><div id="term"></div><div class="xp-status"><span id="state">Starting</span><span>Try: <code>uname -a</code>, <code>cat /etc/os-release</code>, <code>apk --version</code></span></div></div></main><footer><div class="wrap">GreyOS is an Alpine Linux desktop in the style of Windows XP. The demo runs on <a href="https://github.com/pithings/unkernel">unkernel</a> (MIT and GPL-2.0-only).</div></footer><script type="module" src="/src/demo.js"></script></body></html>

@@ -4,14 +4,34 @@ import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import "./style.css";
 
+const login = document.getElementById("login"), session = document.getElementById("session"), user = document.getElementById("user"), lmsg = document.getElementById("login-msg");
+document.body.classList.add("is-login");
 const state = document.getElementById("state");
 const warn = document.getElementById("warn");
 const term = new Terminal({ fontSize: 14, convertEol: false, cursorBlink: true });
 const fit = new FitAddon();
 term.loadAddon(fit);
-term.open(document.getElementById("term"));
-fit.fit();
 
+// The login screen waits for the user "whimsical" (a demo account, no password). A click, Enter or Space starts the session.
+let started = false;
+async function logon() {
+  if (started) return;
+  started = true;
+  lmsg.textContent = "Welcome";
+  user.disabled = true;
+  await new Promise(r => setTimeout(r, 350));
+  login.hidden = true;
+  document.body.classList.remove("is-login");
+  session.hidden = false;
+  term.open(document.getElementById("term"));
+  fit.fit();
+  await run();
+}
+user.addEventListener("click", logon);
+addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !started && document.activeElement !== user) { e.preventDefault(); logon(); } });
+user.focus();
+
+async function run() {
 const rep = await checkSupport();
 if (!rep.ok) {
   warn.innerHTML = '<p class="warn">This browser cannot run the demo. It needs WebAssembly JSPI: Chrome or Edge 137 or later, or Firefox 153 or later. Problem: ' + rep.problems.join("; ") + "</p>";
@@ -33,4 +53,5 @@ if (!rep.ok) {
     state.textContent = "Failed";
     warn.innerHTML = '<p class="warn">The demo did not start: ' + String(e) + "</p>";
   }
+}
 }
