@@ -12,26 +12,6 @@ const term = new Terminal({ fontSize: 14, convertEol: false, cursorBlink: true }
 const fit = new FitAddon();
 term.loadAddon(fit);
 
-// The boot splash is the grey-plymouth theme greeter-spin: the mascot fades in over 1 s, spins up like a CD
-// (600 deg/s^2 up to 720 deg/s, with a resting tilt of up to 12 deg) and fades to black at the end.
-function splash() {
-  const el = document.getElementById("splash"), m = document.getElementById("sp-mascot");
-  el.hidden = false; el.style.opacity = 1;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let angle = (Math.random() * 2 - 1) * 12, speed = 0, last = performance.now(), age = 0, stop = false, raf = 0;
-  const frame = now => {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; age += dt;
-    if (!reduce) speed = Math.min(720, speed + 600 * dt);
-    angle = (angle + speed * dt) % 360;
-    const k = Math.min(1, age); const a = k * k * (3 - 2 * k);
-    el.style.setProperty("--a", a * (0.97 + 0.03 * Math.random()));
-    m.style.transform = "translate(-50%,-50%) rotate(" + angle.toFixed(1) + "deg)";
-    if (!stop) raf = requestAnimationFrame(frame);
-  };
-  raf = requestAnimationFrame(frame);
-  return { done: async () => { el.style.transition = "opacity 1s"; el.style.opacity = 0; await new Promise(r => setTimeout(r, 1000)); stop = true; cancelAnimationFrame(raf); el.hidden = true; } };
-}
-
 // The login screen waits for the user "whimsical" (a demo account, no password). A click, Enter or Space starts the session.
 let started = false;
 async function logon() {
@@ -41,13 +21,11 @@ async function logon() {
   user.disabled = true;
   await new Promise(r => setTimeout(r, 350));
   login.hidden = true;
-  const sp = splash();
+  document.body.classList.remove("is-login");
   session.hidden = false;
   term.open(document.getElementById("term"));
   fit.fit();
-  await Promise.all([run(), new Promise(r => setTimeout(r, 3000))]);
-  await sp.done();
-  document.body.classList.remove("is-login");
+  await run();
 }
 user.addEventListener("click", logon);
 addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !started && document.activeElement !== user) { e.preventDefault(); logon(); } });
